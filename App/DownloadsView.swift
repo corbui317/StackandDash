@@ -1,18 +1,96 @@
 import StackKit
 import SwiftUI
 
+extension Snapshot {
+    var arrInstances: [InstanceSnapshot] { instances.filter { $0.kind == .radarr || $0.kind == .sonarr } }
+}
+
+/// Shared frame for the merged Radarr/Sonarr lists: instance filter on top, each instance's health, then the rows.
+struct MergedList<Rows: View>: View {
+    @Environment(AppModel.self) private var model
+    @State private var only: UUID?
+    @ViewBuilder let rows: (UUID?) -> Rows
+
+    var body: some View {
+        let instances = model.snapshot.arrInstances
+        let selected = instances.contains { $0.id == only } ? only : nil
+        List {
+            if instances.isEmpty {
+                Text("Add a Radarr or Sonarr service in Settings.").foregroundStyle(.secondary)
+            }
+            ForEach(instances.filter { $0.error != nil }) { instance in
+                InstanceSection(instance: instance) { _ in EmptyView() }
+            }
+            rows(selected)
+        }
+        .toolbar {
+            if instances.count > 1 {
+                Picker("Show", selection: $only) {
+                    Text("All services").tag(UUID?.none)
+                    ForEach(instances) { Text($0.name).tag(UUID?.some($0.id)) }
+                }
+            }
+        }
+    }
+}
+
 struct DownloadsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        MergedList { only in
+            let queue = model.snapshot.queue(only: only)
+            if queue.isEmpty {
+                Text("Nothing downloading").foregroundStyle(.secondary)
+            }
+            ForEach(queue) { QueueRow(entry: $0) }
+        }
+    }
+}
+
+struct CalendarView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        MergedList { only in
+            let items = model.snapshot.calendar(only: only)
+            if items.isEmpty {
+                Text("Nothing coming up in the next 30 days").foregroundStyle(.secondary)
+            }
+            ForEach(items) { entry in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(entry.item.title)
+                        Text("\(entry.item.subtitle) · \(entry.instance.name)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(entry.item.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                }
+                .opacity(entry.instance.error == nil ? 1 : 0.5)
+            }
+        }
+    }
+}
+
+struct LibraryHealthView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         List {
-            ForEach(model.snapshot.instances.filter { $0.kind == .radarr }) { instance in
+            if model.snapshot.arrInstances.isEmpty {
+                Text("Add a Radarr or Sonarr service in Settings.").foregroundStyle(.secondary)
+            }
+            ForEach(model.snapshot.arrInstances) { instance in
                 InstanceSection(instance: instance) { data in
                     if let arr = data.arr {
-                        if arr.queue.isEmpty {
-                            Text("Nothing downloading").foregroundStyle(.secondary)
+                        ForEach(arr.health, id: \.self) { warning in
+                            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                                .symbolRenderingMode(.multicolor)
                         }
-                        ForEach(arr.queue) { QueueRow(item: $0) }
+                        if arr.health.isEmpty && arr.missing.isEmpty {
+                            Text("No warnings, nothing missing").foregroundStyle(.secondary)
+                        }
+                        ForEach(arr.missing) { MissingRow(instance: instance, item: $0) }
                     }
                 }
             }
@@ -20,10 +98,23 @@ struct DownloadsView: View {
     }
 }
 
-struct QueueRow: View {
-    let item: QueueItem
+struct MissingRow: View {
+    let instance: InstanceSnapshot
+    let item: MissingItem
 
     var body: some View {
+        VStack(alignment: .leading) {
+            Text(item.title)
+            Text(item.subtitle.isEmpty ? "Missing" : "Missing · \(item.subtitle)").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct QueueRow: View {
+    let entry: Tagged<QueueItem>
+
+    var body: some View {
+        let item = entry.item
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(item.title).lineLimit(1)
@@ -36,8 +127,9 @@ struct QueueRow: View {
             }
             ProgressView(value: min(max(item.progress, 0), 1))
                 .accessibilityLabel("\(item.title) progress")
-            Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            Text("\(entry.instance.name) · \(item.subtitle)").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
         .padding(.vertical, 2)
+        .opacity(entry.instance.error == nil ? 1 : 0.5)
     }
 }

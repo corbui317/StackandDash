@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case radarr
+    case radarr, sonarr
     public var id: String { rawValue }
     public var displayName: String { rawValue.capitalized }
 }

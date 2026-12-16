@@ -8,6 +8,6 @@ protocol Integration: Sendable {
 
 func integration(_ kind: AppKind) -> any Integration {
     switch kind {
-    case .radarr: Arr()
+    case .radarr, .sonarr: Arr()
     }
 }

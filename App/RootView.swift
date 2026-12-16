@@ -3,11 +3,15 @@ import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
     case downloads = "Downloads"
+    case calendar = "Calendar"
+    case libraryHealth = "Missing & Health"
 
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .downloads: "arrow.down.circle"
+        case .calendar: "calendar"
+        case .libraryHealth: "stethoscope"
         }
     }
 }
@@ -37,6 +41,8 @@ struct RootView: View {
                         ForEach(model.snapshot.unreachableHosts, id: \.self) { HostBanner(host: $0) }
                         switch page ?? .downloads {
                         case .downloads: DownloadsView()
+                        case .calendar: CalendarView()
+                        case .libraryHealth: LibraryHealthView()
                         }
                     }
                 }
