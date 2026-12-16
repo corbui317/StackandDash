@@ -6,6 +6,7 @@ final class AppModel {
     private(set) var instances: [Instance] = []
     private(set) var snapshot: Snapshot
     var errorMessage: String?
+    var actionError: String?
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
@@ -47,6 +48,21 @@ final class AppModel {
         let result = await engine.refresh(current, secrets: keys)
         snapshot = result.snapshot
         try? store.saveSnapshot(snapshot)
+    }
+
+    func perform(_ action: Action, on id: UUID) {
+        guard let instance = instances.first(where: { $0.id == id }) else { return }
+        let key = secret(for: instance)
+        Task {
+            if case .failure(let message) = await engine.perform(action, on: instance, secret: key) {
+                actionError = message
+            }
+            await refresh()
+        }
+    }
+
+    func isReadOnly(_ id: UUID) -> Bool {
+        instances.first { $0.id == id }?.readOnly ?? true
     }
 
     func secret(for instance: Instance) -> String {

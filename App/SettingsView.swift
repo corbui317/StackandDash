@@ -83,6 +83,7 @@ struct InstanceEditor: View {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
             SecureField("API key", text: $secret)
+            Toggle("Read-only", isOn: $instance.readOnly)
             switch result {
             case .success:
                 Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)

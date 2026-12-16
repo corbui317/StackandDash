@@ -53,6 +53,10 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 440)
+        .alert("That didn't work", isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } })) {
+        } message: {
+            Text(model.actionError ?? "")
+        }
         .onAppear { model.windowOpen = true }
         .onDisappear { model.windowOpen = false }
     }

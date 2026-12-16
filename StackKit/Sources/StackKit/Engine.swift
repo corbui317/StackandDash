@@ -85,6 +85,18 @@ public actor Engine {
         }
     }
 
+    public func perform(_ action: Action, on instance: Instance, secret: String) async -> ActionResult {
+        guard !instance.readOnly else {
+            return .failure("\(instance.name) is read-only. Turn off Read-only in Settings to allow actions.")
+        }
+        do {
+            try await integration(instance.kind).perform(action, client(instance, secret: secret))
+            return .success
+        } catch {
+            return .failure(Self.describe(error, secret: secret).1)
+        }
+    }
+
     private func client(_ instance: Instance, secret: String) -> Client {
         Client(instance: instance, secret: secret, transport: transport, headers: integration(instance.kind).headers(secret: secret))
     }

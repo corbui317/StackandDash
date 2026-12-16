@@ -103,6 +103,17 @@ struct Arr: Integration {
         }
     }
 
+    func perform(_ action: Action, _ client: Client) async throws {
+        switch action {
+        case .searchMissing(let id):
+            let sonarr = client.instance.kind == .sonarr
+            let command: [String: Any] = sonarr ? ["name": "EpisodeSearch", "episodeIds": [id]] : ["name": "MoviesSearch", "movieIds": [id]]
+            _ = try await client.data("api/v3/command", method: "POST", body: JSONSerialization.data(withJSONObject: command))
+        case .removeQueueItem(let id):
+            _ = try await client.data("api/v3/queue/\(id)", query: ["removeFromClient": "true", "blocklist": "false"], method: "DELETE")
+        }
+    }
+
     func fetch(_ client: Client, now: Date) async throws -> IntegrationData {
         let sonarr = client.instance.kind == .sonarr
         let include = sonarr ? ["includeSeries": "true", "includeEpisode": "true"] : ["includeMovie": "true"]

@@ -12,6 +12,7 @@ public struct Instance: Codable, Identifiable, Hashable, Sendable {
     public var name: String
     public var kind: AppKind
     public var baseURL: URL
+    public var readOnly = false
 
     public init(id: UUID = UUID(), name: String, kind: AppKind, baseURL: URL) {
         self.id = id

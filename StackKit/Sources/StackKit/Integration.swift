@@ -4,6 +4,13 @@ protocol Integration: Sendable {
     func headers(secret: String) -> [String: String]
     func fetch(_ client: Client, now: Date) async throws -> IntegrationData
     func test(_ client: Client) async throws
+    func perform(_ action: Action, _ client: Client) async throws
+}
+
+extension Integration {
+    func perform(_ action: Action, _ client: Client) async throws {
+        throw APIError.message("\(client.instance.kind.displayName) does not support this action.")
+    }
 }
 
 func integration(_ kind: AppKind) -> any Integration {

@@ -100,17 +100,26 @@ struct LibraryHealthView: View {
 
 struct MissingRow: View {
     let instance: InstanceSnapshot
+    @Environment(AppModel.self) private var model
     let item: MissingItem
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text(item.title)
-            Text(item.subtitle.isEmpty ? "Missing" : "Missing · \(item.subtitle)").font(.caption).foregroundStyle(.secondary)
+        HStack {
+            VStack(alignment: .leading) {
+                Text(item.title)
+                Text(item.subtitle.isEmpty ? "Missing" : "Missing · \(item.subtitle)").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !model.isReadOnly(instance.id) {
+                Button("Search") { model.perform(.searchMissing(id: item.id), on: instance.id) }
+            }
         }
     }
 }
 
 struct QueueRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirming = false
     let entry: Tagged<QueueItem>
 
     var body: some View {
@@ -124,12 +133,23 @@ struct QueueRow: View {
                 }
                 Spacer()
                 Text(item.timeLeft ?? item.state).foregroundStyle(.secondary).monospacedDigit()
+                if !model.isReadOnly(entry.instance.id) {
+                    Button("Remove", systemImage: "xmark.circle") { confirming = true }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Remove from queue")
+                }
             }
             ProgressView(value: min(max(item.progress, 0), 1))
                 .accessibilityLabel("\(item.title) progress")
             Text("\(entry.instance.name) · \(item.subtitle)").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
         .padding(.vertical, 2)
+        .confirmationDialog("Remove \(item.title) from the queue?", isPresented: $confirming) {
+            Button("Remove", role: .destructive) { model.perform(.removeQueueItem(id: item.id), on: entry.instance.id) }
+        } message: {
+            Text("\(entry.instance.name) will also remove it from your download client.")
+        }
         .opacity(entry.instance.error == nil ? 1 : 0.5)
     }
 }
