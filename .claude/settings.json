@@ -2,22 +2,52 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "extraKnownMarketplaces": {
     "ponytail": {
-      "source": { "source": "github", "repo": "DietrichGebert/ponytail" }
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
     },
     "mattpocock": {
-      "source": { "source": "github", "repo": "mattpocock/skills" }
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills"
+      }
     },
     "swiftui-agent-skill": {
-      "source": { "source": "github", "repo": "twostraws/SwiftUI-Agent-Skill" }
+      "source": {
+        "source": "github",
+        "repo": "twostraws/SwiftUI-Agent-Skill"
+      }
     },
     "swiftdata-agent-skill": {
-      "source": { "source": "github", "repo": "twostraws/SwiftData-Agent-Skill" }
+      "source": {
+        "source": "github",
+        "repo": "twostraws/SwiftData-Agent-Skill"
+      }
     },
     "swift-concurrency-agent-skill": {
-      "source": { "source": "github", "repo": "twostraws/Swift-Concurrency-Agent-Skill" }
+      "source": {
+        "source": "github",
+        "repo": "twostraws/Swift-Concurrency-Agent-Skill"
+      }
     },
     "swift-testing-agent-skill": {
-      "source": { "source": "github", "repo": "twostraws/Swift-Testing-Agent-Skill" }
+      "source": {
+        "source": "github",
+        "repo": "twostraws/Swift-Testing-Agent-Skill"
+      }
+    },
+    "swift-security-skill": {
+      "source": {
+        "source": "github",
+        "repo": "ivan-magda/swift-security-skill"
+      }
+    },
+    "stackanddash": {
+      "source": {
+        "source": "github",
+        "repo": "corbui317/stackanddash"
+      }
     }
   },
   "enabledPlugins": {
@@ -26,6 +56,8 @@
     "swiftui-pro@swiftui-agent-skill": true,
     "swiftdata-pro@swiftdata-agent-skill": true,
     "swift-concurrency-pro@swift-concurrency-agent-skill": true,
-    "swift-testing-pro@swift-testing-agent-skill": true
+    "swift-testing-pro@swift-testing-agent-skill": true,
+    "swift-security-expert@swift-security-skill": true,
+    "widgets@stackanddash": true
   }
 }

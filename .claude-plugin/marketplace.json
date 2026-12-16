@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "stackanddash",
+  "owner": { "name": "corbui317" },
+  "metadata": {
+    "description": "Skills for StacknDash whose repos don't ship their own marketplace."
+  },
+  "plugins": [
+    {
+      "name": "widgets",
+      "description": "Anton Novoselov's WidgetKit skill (MIT).",
+      "source": { "source": "github", "repo": "n0an/Widgets-Agent-Skill" }
+    }
+  ]
+}
