@@ -5,6 +5,8 @@ public enum Action: Hashable, Sendable {
     case removeQueueItem(id: Int)
     case restartStack(id: String)
     case restartContainer(server: String, name: String)
+    case scanLibrary(key: String)
+    case stopStream(sessionID: String)
 }
 
 public enum ActionResult: Equatable, Sendable {

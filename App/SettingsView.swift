@@ -101,7 +101,7 @@ struct InstanceEditor: View {
                 SecureField("API key", text: part(0))
                 SecureField("API secret", text: part(1))
             } else {
-                SecureField("API key", text: $secret)
+                SecureField(instance.kind == .plex ? "Plex token" : "API key", text: $secret)
             }
             Toggle("Read-only", isOn: $instance.readOnly)
             switch result {
