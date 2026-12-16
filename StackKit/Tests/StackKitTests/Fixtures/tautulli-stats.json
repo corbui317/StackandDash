@@ -1,0 +1,5 @@
+{"response":{"result":"success","data":[
+{"stat_id":"top_movies","rows":[{"title":"Sintel","total_plays":12}]},
+{"stat_id":"top_tv","rows":[{"title":"Pioneer One","total_plays":30}]},
+{"stat_id":"top_users","rows":[{"friendly_name":"alex","total_plays":40},{"friendly_name":"sam","total_plays":9}]},
+{"stat_id":"most_concurrent","rows":[{"title":"Concurrent Streams","count":3}]}]}}

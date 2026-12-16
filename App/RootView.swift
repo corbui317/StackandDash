@@ -8,6 +8,7 @@ enum Page: String, CaseIterable, Identifiable {
     case containers = "Containers"
     case plex = "Plex"
     case requests = "Requests"
+    case history = "Watch History"
 
     var id: String { rawValue }
     var symbol: String {
@@ -18,6 +19,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .containers: "shippingbox"
         case .plex: "play.tv"
         case .requests: "tray.and.arrow.down"
+        case .history: "clock.arrow.circlepath"
         }
     }
 }
@@ -52,6 +54,7 @@ struct RootView: View {
                         case .containers: KomodoView()
                         case .plex: PlexView()
                         case .requests: RequestsView()
+                        case .history: TautulliView()
                         }
                     }
                 }
