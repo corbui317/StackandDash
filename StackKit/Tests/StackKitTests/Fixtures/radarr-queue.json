@@ -1,0 +1,4 @@
+{"page":1,"pageSize":100,"totalRecords":2,"records":[
+ {"id":101,"movieId":7,"title":"Sintel.2010.1080p.WEB-DL","status":"downloading","size":4000000000,"sizeleft":1000000000,"timeleft":"00:12:30","trackedDownloadStatus":"ok","trackedDownloadState":"downloading","movie":{"id":7,"title":"Sintel","year":2010}},
+ {"id":102,"movieId":9,"title":"Tears.of.Steel.2012.2160p","status":"completed","size":9000000000,"sizeleft":0,"trackedDownloadStatus":"warning","trackedDownloadState":"importPending","movie":{"id":9,"title":"Tears of Steel","year":2012}}
+]}

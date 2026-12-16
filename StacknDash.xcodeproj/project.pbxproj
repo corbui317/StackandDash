@@ -1,0 +1,141 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StacknDash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StacknDashWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		A10000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
+		A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004, A10000000000000000000006); sourceTree = "<group>"; };
+		A10000000000000000000006 = {isa = PBXGroup; children = (A10000000000000000000001, A10000000000000000000002); name = Products; sourceTree = "<group>"; };
+		A10000000000000000000007 = {isa = XCLocalSwiftPackageReference; relativePath = StackKit; };
+		A10000000000000000000008 = {isa = XCSwiftPackageProductDependency; productName = StackKit; };
+		A10000000000000000000009 = {isa = XCSwiftPackageProductDependency; productName = StackKit; };
+		A1000000000000000000000A = {isa = PBXBuildFile; productRef = A10000000000000000000008; };
+		A1000000000000000000000B = {isa = PBXBuildFile; productRef = A10000000000000000000009; };
+		A1000000000000000000000C = {isa = PBXFrameworksBuildPhase; files = (A1000000000000000000000A); };
+		A1000000000000000000000D = {isa = PBXFrameworksBuildPhase; files = (A1000000000000000000000B); };
+		A1000000000000000000000E = {isa = PBXSourcesBuildPhase; files = (); };
+		A1000000000000000000000F = {isa = PBXSourcesBuildPhase; files = (); };
+		A10000000000000000000010 = {isa = PBXResourcesBuildPhase; files = (); };
+		A10000000000000000000011 = {isa = PBXResourcesBuildPhase; files = (); };
+		A10000000000000000000012 = {isa = PBXBuildFile; fileRef = A10000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy); }; };
+		A10000000000000000000013 = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000012); name = "Embed Foundation Extensions"; };
+		A10000000000000000000014 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000020; proxyType = 1; remoteGlobalIDString = A10000000000000000000017; remoteInfo = StacknDashWidgets; };
+		A10000000000000000000015 = {isa = PBXTargetDependency; target = A10000000000000000000017; targetProxy = A10000000000000000000014; };
+		A10000000000000000000016 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000018;
+			buildPhases = (A1000000000000000000000E, A1000000000000000000000C, A10000000000000000000010, A10000000000000000000013);
+			dependencies = (A10000000000000000000015);
+			fileSystemSynchronizedGroups = (A10000000000000000000003);
+			name = StacknDash;
+			packageProductDependencies = (A10000000000000000000008);
+			productName = StacknDash;
+			productReference = A10000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000017 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000019;
+			buildPhases = (A1000000000000000000000F, A1000000000000000000000D, A10000000000000000000011);
+			fileSystemSynchronizedGroups = (A10000000000000000000004);
+			name = StacknDashWidgets;
+			packageProductDependencies = (A10000000000000000000009);
+			productName = StacknDashWidgets;
+			productReference = A10000000000000000000002;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000000018 = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000001A, A1000000000000000000001B); defaultConfigurationName = Release; };
+		A10000000000000000000019 = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000001C, A1000000000000000000001D); defaultConfigurationName = Release; };
+		A1000000000000000000001A = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+			COMBINE_HIDPI_IMAGES = YES;
+			ENABLE_HARDENED_RUNTIME = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "Config/App-Info.plist";
+			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
+			PRODUCT_BUNDLE_IDENTIFIER = com.corbui317.stackanddash;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+		}; };
+		A1000000000000000000001B = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+			CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+			COMBINE_HIDPI_IMAGES = YES;
+			ENABLE_HARDENED_RUNTIME = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "Config/App-Info.plist";
+			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
+			PRODUCT_BUNDLE_IDENTIFIER = com.corbui317.stackanddash;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+		}; };
+		A1000000000000000000001C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
+			ENABLE_HARDENED_RUNTIME = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "Config/Widgets-Info.plist";
+			INFOPLIST_KEY_CFBundleDisplayName = StacknDash;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks");
+			PRODUCT_BUNDLE_IDENTIFIER = com.corbui317.stackanddash.widgets;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+		}; };
+		A1000000000000000000001D = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+			CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
+			ENABLE_HARDENED_RUNTIME = YES;
+			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "Config/Widgets-Info.plist";
+			INFOPLIST_KEY_CFBundleDisplayName = StacknDash;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks");
+			PRODUCT_BUNDLE_IDENTIFIER = com.corbui317.stackanddash.widgets;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+		}; };
+		A1000000000000000000001E = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+			CLANG_ENABLE_MODULES = YES;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			DEBUG_INFORMATION_FORMAT = dwarf;
+			ENABLE_TESTABILITY = YES;
+			MACOSX_DEPLOYMENT_TARGET = 15.0;
+			MARKETING_VERSION = 1.0;
+			ONLY_ACTIVE_ARCH = YES;
+			SDKROOT = macosx;
+			SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			SWIFT_VERSION = 6.0;
+		}; };
+		A1000000000000000000001F = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+			CLANG_ENABLE_MODULES = YES;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			MACOSX_DEPLOYMENT_TARGET = 15.0;
+			MARKETING_VERSION = 1.0;
+			SDKROOT = macosx;
+			SWIFT_COMPILATION_MODE = wholemodule;
+			SWIFT_VERSION = 6.0;
+		}; };
+		A10000000000000000000021 = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000001E, A1000000000000000000001F); defaultConfigurationName = Release; };
+		A10000000000000000000020 = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; };
+			buildConfigurationList = A10000000000000000000021;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = A10000000000000000000005;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (A10000000000000000000007);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000006;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A10000000000000000000016, A10000000000000000000017);
+		};
+	};
+	rootObject = A10000000000000000000020;
+}

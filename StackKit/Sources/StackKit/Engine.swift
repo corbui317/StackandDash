@@ -1,0 +1,88 @@
+import Foundation
+
+public enum TestResult: Equatable, Sendable {
+    case success
+    case failure(String)
+}
+
+public struct RefreshResult: Sendable {
+    public var snapshot: Snapshot
+}
+
+public actor Engine {
+    private let transport: any Transport
+    private let now: @Sendable () -> Date
+    public private(set) var snapshot: Snapshot
+    static let slowAfter: TimeInterval = 3
+
+    public init(transport: any Transport, snapshot: Snapshot = Snapshot(), now: @escaping @Sendable () -> Date = { Date() }) {
+        self.transport = transport
+        self.snapshot = snapshot
+        self.now = now
+    }
+
+    public func refresh(_ instances: [Instance], secrets: [UUID: String]) async -> RefreshResult {
+        let fetched = await withTaskGroup(of: (UUID, Result<IntegrationData, any Error>, TimeInterval).self) { group in
+            for instance in instances {
+                let client = client(instance, secret: secrets[instance.id] ?? "")
+                let now = self.now
+                group.addTask {
+                    let start = now()
+                    do {
+                        let data = try await integration(instance.kind).fetch(client, now: start)
+                        return (instance.id, .success(data), now().timeIntervalSince(start))
+                    } catch {
+                        return (instance.id, .failure(error), now().timeIntervalSince(start))
+                    }
+                }
+            }
+            var out: [UUID: (Result<IntegrationData, any Error>, TimeInterval)] = [:]
+            for await (id, result, took) in group { out[id] = (result, took) }
+            return out
+        }
+
+        let previous = Dictionary(snapshot.instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let date = now()
+        snapshot = Snapshot(date: date, instances: instances.compactMap { instance in
+            guard let (result, took) = fetched[instance.id] else { return nil }
+            var s = InstanceSnapshot(id: instance.id, name: instance.name, kind: instance.kind, status: .ok)
+            switch result {
+            case .success(let data):
+                s.status = took > Self.slowAfter ? .slow : .ok
+                s.data = data
+                s.asOf = date
+            case .failure(let error):
+                (s.status, s.error) = Self.describe(error, secret: secrets[instance.id] ?? "")
+                s.data = previous[instance.id]?.data
+                s.asOf = previous[instance.id]?.asOf
+            }
+            return s
+        })
+        return RefreshResult(snapshot: snapshot)
+    }
+
+    public func test(_ instance: Instance, secret: String) async -> TestResult {
+        do {
+            try await integration(instance.kind).test(client(instance, secret: secret))
+            return .success
+        } catch {
+            return .failure(Self.describe(error, secret: secret).1)
+        }
+    }
+
+    private func client(_ instance: Instance, secret: String) -> Client {
+        Client(instance: instance, secret: secret, transport: transport, headers: integration(instance.kind).headers(secret: secret))
+    }
+
+    static func describe(_ error: any Error, secret: String) -> (Status, String) {
+        var (status, text): (Status, String) = switch error {
+        case APIError.auth(let code): (.authFailed, "Authentication failed (HTTP \(code)). Check the API key.")
+        case APIError.http(let code): (.unreachable, "The server answered with HTTP \(code).")
+        case APIError.malformed(let path): (.unreachable, "Unexpected response from \(path). Is the address correct?")
+        case APIError.message(let message): (.unreachable, message)
+        default: (.unreachable, error.localizedDescription)
+        }
+        if !secret.isEmpty { text = text.replacingOccurrences(of: secret, with: "•••") }
+        return (status, text)
+    }
+}

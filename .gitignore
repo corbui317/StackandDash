@@ -1,2 +1,7 @@
 # Personal Claude Code settings (rtk init writes its hook here)
 .claude/settings.local.json
+.build/
+.DS_Store
+xcuserdata/
+.swiftpm/
+Package.resolved

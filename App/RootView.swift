@@ -1,0 +1,49 @@
+import StackKit
+import SwiftUI
+
+enum Page: String, CaseIterable, Identifiable {
+    case downloads = "Downloads"
+
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .downloads: "arrow.down.circle"
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @State private var page: Page? = .downloads
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { page in
+                Label(page.rawValue, systemImage: page.symbol)
+            }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+        } detail: {
+            Group {
+                if model.instances.isEmpty {
+                    ContentUnavailableView {
+                        Label("No services yet", systemImage: "server.rack")
+                    } description: {
+                        Text("Add a service in Settings to see it here.")
+                    } actions: {
+                        SettingsLink { Text("Open Settings") }
+                    }
+                } else {
+                    switch page ?? .downloads {
+                    case .downloads: DownloadsView()
+                    }
+                }
+            }
+            .navigationTitle((page ?? .downloads).rawValue)
+            .toolbar {
+                Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+            }
+        }
+        .frame(minWidth: 760, minHeight: 440)
+        .task { await model.refresh() }
+    }
+}
