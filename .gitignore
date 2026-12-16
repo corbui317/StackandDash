@@ -1,0 +1,2 @@
+# Personal Claude Code settings (rtk init writes its hook here)
+.claude/settings.local.json

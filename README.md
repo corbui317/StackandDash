@@ -1,0 +1,11 @@
+# StackandDash
+
+## Agent setup (token saving)
+
+```sh
+./scripts/setup-token-tools.sh
+```
+
+This installs [RTK](https://github.com/rtk-ai/rtk) and adds its hook for this project, so command output reaches the agent compressed. [Ponytail](https://github.com/DietrichGebert/ponytail) is enabled for the project in `.claude/settings.json`; Claude Code asks to install it the first time you open the folder (or run `/plugin install ponytail@ponytail`).
+
+Check savings with `rtk gain`, and ponytail's level with `/ponytail`.
