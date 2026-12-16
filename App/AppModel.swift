@@ -6,6 +6,10 @@ final class AppModel {
     private(set) var instances: [Instance] = []
     private(set) var snapshot: Snapshot
     var errorMessage: String?
+    var windowOpen = false {
+        didSet { if windowOpen != oldValue { startPolling() } }
+    }
+    private var polling: Task<Void, Never>?
 
     private let store = SharedStore.standard()
     private let secrets: any SecretStore
@@ -18,6 +22,20 @@ final class AppModel {
         snapshot = saved
         engine = Engine(transport: URLSessionTransport(), snapshot: saved)
         do { instances = try store.loadInstances() } catch { errorMessage = "Could not read your instances: \(error.localizedDescription)" }
+        startPolling()
+    }
+
+    /// Every 10 s while the window is open, every 60 s otherwise.
+    func startPolling() {
+        polling?.cancel()
+        let interval: Duration = windowOpen ? .seconds(10) : .seconds(60)
+        polling = Task { [weak self] in
+            while !Task.isCancelled {
+                // The refresh itself is not tied to the loop, so restarting the loop never records a cancelled check as a failure.
+                await Task { await self?.refresh() }.value
+                try? await Task.sleep(for: interval)
+            }
+        }
     }
 
     func refresh() async {

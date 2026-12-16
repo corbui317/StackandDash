@@ -33,8 +33,11 @@ struct RootView: View {
                         SettingsLink { Text("Open Settings") }
                     }
                 } else {
-                    switch page ?? .downloads {
-                    case .downloads: DownloadsView()
+                    VStack(spacing: 0) {
+                        ForEach(model.snapshot.unreachableHosts, id: \.self) { HostBanner(host: $0) }
+                        switch page ?? .downloads {
+                        case .downloads: DownloadsView()
+                        }
                     }
                 }
             }
@@ -44,6 +47,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 440)
-        .task { await model.refresh() }
+        .onAppear { model.windowOpen = true }
+        .onDisappear { model.windowOpen = false }
     }
 }

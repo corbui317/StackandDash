@@ -6,17 +6,13 @@ struct DownloadsView: View {
 
     var body: some View {
         List {
-            ForEach(model.snapshot.instances) { instance in
-                if let arr = instance.data?.arr {
-                    Section(instance.name) {
+            ForEach(model.snapshot.instances.filter { $0.kind == .radarr }) { instance in
+                InstanceSection(instance: instance) { data in
+                    if let arr = data.arr {
                         if arr.queue.isEmpty {
                             Text("Nothing downloading").foregroundStyle(.secondary)
                         }
                         ForEach(arr.queue) { QueueRow(item: $0) }
-                    }
-                } else if let error = instance.error {
-                    Section(instance.name) {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                     }
                 }
             }

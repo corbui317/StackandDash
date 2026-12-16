@@ -39,6 +39,10 @@ public struct InstanceSnapshot: Codable, Identifiable, Equatable, Sendable {
     /// When `data` was last fetched successfully.
     public var asOf: Date?
     public var data: IntegrationData?
+    public var host: String = ""
+    /// Consecutive failed checks.
+    public var failures = 0
+    public var isDown: Bool { failures >= 2 }
 }
 
 public struct Snapshot: Codable, Equatable, Sendable {
@@ -47,5 +51,12 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public init(date: Date = .distantPast, instances: [InstanceSnapshot] = []) {
         self.date = date
         self.instances = instances
+    }
+
+    /// Hosts with several instances where not one of them could be reached: shown as a single banner.
+    public var unreachableHosts: [String] {
+        Dictionary(grouping: instances, by: \.host)
+            .filter { $0.value.count > 1 && $0.value.allSatisfy { $0.status == .unreachable } }
+            .keys.sorted()
     }
 }
