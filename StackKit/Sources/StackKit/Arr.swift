@@ -116,7 +116,7 @@ struct Arr: Integration {
         }
     }
 
-    func fetch(_ client: Client, now: Date) async throws -> IntegrationData {
+    func fetch(_ client: Client, now: Date, previous: IntegrationData?) async throws -> IntegrationData {
         let sonarr = client.instance.kind == .sonarr
         let include = sonarr ? ["includeSeries": "true", "includeEpisode": "true"] : ["includeMovie": "true"]
         let iso = ISO8601DateFormatter()

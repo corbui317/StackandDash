@@ -2,7 +2,7 @@ import Foundation
 
 protocol Integration: Sendable {
     func headers(secret: String) -> [String: String]
-    func fetch(_ client: Client, now: Date) async throws -> IntegrationData
+    func fetch(_ client: Client, now: Date, previous: IntegrationData?) async throws -> IntegrationData
     func test(_ client: Client) async throws
     func perform(_ action: Action, _ client: Client) async throws
 }
@@ -18,5 +18,6 @@ func integration(_ kind: AppKind) -> any Integration {
     case .radarr, .sonarr: Arr()
     case .komodo: Komodo()
     case .plex: Plex()
+    case .seerr: Seerr()
     }
 }

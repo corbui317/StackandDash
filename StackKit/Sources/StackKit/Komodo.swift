@@ -52,7 +52,7 @@ struct Komodo: Integration {
         _ = try client.decode([StackItem].self, from: try await Self.call(client, "read", "ListStacks"), path: "read")
     }
 
-    func fetch(_ client: Client, now: Date) async throws -> IntegrationData {
+    func fetch(_ client: Client, now: Date, previous: IntegrationData?) async throws -> IntegrationData {
         async let stackData = Self.call(client, "read", "ListStacks")
         async let containerData = Self.call(client, "read", "ListAllDockerContainers")
         let stacks = try client.decode([StackItem].self, from: try await stackData, path: "read")

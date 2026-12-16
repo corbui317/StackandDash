@@ -53,7 +53,7 @@ struct Plex: Integration {
         _ = try await client.get(Envelope<Sections>.self, "library/sections")
     }
 
-    func fetch(_ client: Client, now: Date) async throws -> IntegrationData {
+    func fetch(_ client: Client, now: Date, previous: IntegrationData?) async throws -> IntegrationData {
         async let sessions = client.get(Envelope<Items>.self, "status/sessions")
         async let sections = client.get(Envelope<Sections>.self, "library/sections")
         async let recent = client.get(Envelope<Items>.self, "library/recentlyAdded", query: ["X-Plex-Container-Start": "0", "X-Plex-Container-Size": "20"])

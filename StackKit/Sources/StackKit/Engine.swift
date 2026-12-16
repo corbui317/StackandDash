@@ -39,10 +39,11 @@ public actor Engine {
             for instance in instances {
                 let client = client(instance, secret: secrets[instance.id] ?? "")
                 let now = self.now
+                let previous = snapshot.instances.first { $0.id == instance.id }?.data
                 group.addTask {
                     let start = now()
                     do {
-                        let data = try await integration(instance.kind).fetch(client, now: start)
+                        let data = try await integration(instance.kind).fetch(client, now: start, previous: previous)
                         return (instance.id, .success(data), now().timeIntervalSince(start))
                     } catch {
                         return (instance.id, .failure(error), now().timeIntervalSince(start))
