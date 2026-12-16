@@ -3,9 +3,29 @@
   "extraKnownMarketplaces": {
     "ponytail": {
       "source": { "source": "github", "repo": "DietrichGebert/ponytail" }
+    },
+    "mattpocock": {
+      "source": { "source": "github", "repo": "mattpocock/skills" }
+    },
+    "swiftui-agent-skill": {
+      "source": { "source": "github", "repo": "twostraws/SwiftUI-Agent-Skill" }
+    },
+    "swiftdata-agent-skill": {
+      "source": { "source": "github", "repo": "twostraws/SwiftData-Agent-Skill" }
+    },
+    "swift-concurrency-agent-skill": {
+      "source": { "source": "github", "repo": "twostraws/Swift-Concurrency-Agent-Skill" }
+    },
+    "swift-testing-agent-skill": {
+      "source": { "source": "github", "repo": "twostraws/Swift-Testing-Agent-Skill" }
     }
   },
   "enabledPlugins": {
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "mattpocock-skills@mattpocock": true,
+    "swiftui-pro@swiftui-agent-skill": true,
+    "swiftdata-pro@swiftdata-agent-skill": true,
+    "swift-concurrency-pro@swift-concurrency-agent-skill": true,
+    "swift-testing-pro@swift-testing-agent-skill": true
   }
 }
