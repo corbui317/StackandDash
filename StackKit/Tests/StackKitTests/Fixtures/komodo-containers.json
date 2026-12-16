@@ -1,0 +1,2 @@
+[{"server_id":"srv1","name":"radarr","image":"lscr.io/linuxserver/radarr:latest","state":"running","status":"Up 3 days","ports":[{"PrivatePort":7878,"PublicPort":7878,"Type":"tcp"}]},
+ {"server_id":"srv1","name":"glances","image":"nicolargo/glances:latest-full","state":"exited","status":"Exited (1) 2 hours ago"}]

@@ -78,11 +78,31 @@ struct InstanceEditor: View {
         return out
     }
 
+    /// Komodo needs a key and a secret; both are stored as one Keychain item, one per line.
+    private func part(_ index: Int) -> Binding<String> {
+        func parts() -> [String] {
+            let p = secret.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            return p.count == 2 ? p : [p.first ?? "", ""]
+        }
+        return Binding {
+            parts()[index]
+        } set: {
+            var p = parts()
+            p[index] = $0.replacingOccurrences(of: "\n", with: "")
+            secret = p.joined(separator: "\n")
+        }
+    }
+
     var body: some View {
         Form {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
-            SecureField("API key", text: $secret)
+            if instance.kind == .komodo {
+                SecureField("API key", text: part(0))
+                SecureField("API secret", text: part(1))
+            } else {
+                SecureField("API key", text: $secret)
+            }
             Toggle("Read-only", isOn: $instance.readOnly)
             switch result {
             case .success:

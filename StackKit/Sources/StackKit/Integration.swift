@@ -16,5 +16,6 @@ extension Integration {
 func integration(_ kind: AppKind) -> any Integration {
     switch kind {
     case .radarr, .sonarr: Arr()
+    case .komodo: Komodo()
     }
 }

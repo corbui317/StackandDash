@@ -1,0 +1,4 @@
+[{"id":"66a1","type":"Stack","name":"media","info":{"server_id":"srv1","state":"running","services":[
+  {"service":"radarr","image":"lscr.io/linuxserver/radarr:latest","update_available":true},
+  {"service":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","update_available":false}]}},
+ {"id":"66a2","type":"Stack","name":"monitoring","info":{"server_id":"srv1","state":"down","services":[]}}]

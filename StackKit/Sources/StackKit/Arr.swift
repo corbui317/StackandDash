@@ -111,6 +111,8 @@ struct Arr: Integration {
             _ = try await client.data("api/v3/command", method: "POST", body: JSONSerialization.data(withJSONObject: command))
         case .removeQueueItem(let id):
             _ = try await client.data("api/v3/queue/\(id)", query: ["removeFromClient": "true", "blocklist": "false"], method: "DELETE")
+        default:
+            throw APIError.message("\(client.instance.kind.displayName) does not support this action.")
         }
     }
 

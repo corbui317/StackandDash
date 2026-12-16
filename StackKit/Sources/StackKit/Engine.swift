@@ -109,7 +109,7 @@ public actor Engine {
         case APIError.message(let message): (.unreachable, message)
         default: (.unreachable, error.localizedDescription)
         }
-        if !secret.isEmpty { text = text.replacingOccurrences(of: secret, with: "•••") }
+        for part in secret.split(separator: "\n") { text = text.replacingOccurrences(of: part, with: "•••") }
         return (status, text)
     }
 }

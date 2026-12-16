@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case radarr, sonarr
+    case radarr, sonarr, komodo
     public var id: String { rawValue }
     public var displayName: String { rawValue.capitalized }
 }
@@ -28,7 +28,11 @@ public enum Status: String, Codable, Sendable {
 
 public struct IntegrationData: Codable, Equatable, Sendable {
     public var arr: ArrData?
-    public init(arr: ArrData? = nil) { self.arr = arr }
+    public var komodo: KomodoData?
+    public init(arr: ArrData? = nil, komodo: KomodoData? = nil) {
+        self.arr = arr
+        self.komodo = komodo
+    }
 }
 
 public struct InstanceSnapshot: Codable, Identifiable, Equatable, Sendable {
