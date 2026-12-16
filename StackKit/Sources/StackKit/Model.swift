@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case radarr, sonarr, komodo, plex, seerr, tautulli
+    case radarr, sonarr, prowlarr, komodo, plex, seerr, tautulli
     public var id: String { rawValue }
     public var displayName: String { rawValue.capitalized }
 }
@@ -32,7 +32,9 @@ public struct IntegrationData: Codable, Equatable, Sendable {
     public var plex: PlexData?
     public var seerr: SeerrData?
     public var tautulli: TautulliData?
-    public init(arr: ArrData? = nil, komodo: KomodoData? = nil, plex: PlexData? = nil, seerr: SeerrData? = nil, tautulli: TautulliData? = nil) {
+    public var prowlarr: ProwlarrData?
+    public init(arr: ArrData? = nil, komodo: KomodoData? = nil, plex: PlexData? = nil, seerr: SeerrData? = nil, tautulli: TautulliData? = nil, prowlarr: ProwlarrData? = nil) {
+        self.prowlarr = prowlarr
         self.arr = arr
         self.komodo = komodo
         self.plex = plex

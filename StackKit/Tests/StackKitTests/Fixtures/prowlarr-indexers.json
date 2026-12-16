@@ -1,0 +1,1 @@
+[{"id":1,"name":"Example Torrents","enable":true,"protocol":"torrent"},{"id":2,"name":"Example Usenet","enable":true,"protocol":"usenet"},{"id":3,"name":"Old Indexer","enable":false,"protocol":"torrent"}]

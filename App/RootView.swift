@@ -7,6 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
     case libraryHealth = "Missing & Health"
     case containers = "Containers"
     case plex = "Plex"
+    case indexers = "Indexers"
     case requests = "Requests"
     case history = "Watch History"
 
@@ -18,6 +19,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .libraryHealth: "stethoscope"
         case .containers: "shippingbox"
         case .plex: "play.tv"
+        case .indexers: "magnifyingglass"
         case .requests: "tray.and.arrow.down"
         case .history: "clock.arrow.circlepath"
         }
@@ -53,6 +55,7 @@ struct RootView: View {
                         case .libraryHealth: LibraryHealthView()
                         case .containers: KomodoView()
                         case .plex: PlexView()
+                        case .indexers: ProwlarrView()
                         case .requests: RequestsView()
                         case .history: TautulliView()
                         }
