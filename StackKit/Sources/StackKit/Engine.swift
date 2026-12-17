@@ -3,6 +3,7 @@ import Foundation
 public enum TestResult: Equatable, Sendable {
     case success
     case failure(String)
+    case untrustedCertificate(fingerprint: String)
 }
 
 public struct RefreshResult: Sendable {
@@ -81,6 +82,8 @@ public actor Engine {
         do {
             try await integration(instance.kind).test(client(instance, secret: secret))
             return .success
+        } catch CertificateError.untrusted(let fingerprint) {
+            return .untrustedCertificate(fingerprint: fingerprint)
         } catch {
             return .failure(Self.describe(error, secret: secret).1)
         }
@@ -108,6 +111,9 @@ public actor Engine {
         case APIError.http(let code): (.unreachable, "The server answered with HTTP \(code).")
         case APIError.malformed(let path): (.unreachable, "Unexpected response from \(path). Is the address correct?")
         case APIError.message(let message): (.unreachable, message)
+        case APIError.insecureHTTP: (.unreachable, "Plain http is only allowed for local network and Tailscale addresses. Use https for this one.")
+        case CertificateError.untrusted: (.unreachable, "The server's certificate is not trusted. Edit this service in Settings and press Test to review it.")
+        case CertificateError.changed(let fingerprint): (.unreachable, "The server's certificate has changed since you trusted it (now \(fingerprint)). The connection was refused. If you replaced it yourself, edit this service and choose Forget certificate.")
         default: (.unreachable, error.localizedDescription)
         }
         for part in secret.split(separator: "\n") { text = text.replacingOccurrences(of: part, with: "•••") }

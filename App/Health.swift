@@ -83,6 +83,7 @@ struct StatusDot: View {
                 switch result {
                 case .success: Text("Connection works").foregroundStyle(.green)
                 case .failure(let message): Text(message).foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                case .untrustedCertificate: Text("The server's certificate is not trusted. Edit this service in Settings and press Test to review it.").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                 case nil: EmptyView()
                 }
                 Button(testing ? "Testing…" : "Test again") {

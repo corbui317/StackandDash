@@ -15,6 +15,7 @@ final class FakeTransport: Transport, @unchecked Sendable {
     private var routes: [Route] = []
     private var error: URLError?
     private(set) var requests: [URLRequest] = []
+    var certificate: (fingerprint: String, systemTrusted: Bool)?
 
     func on(_ match: String, status: Int = 200, fixture name: String) { on(match, status: status, body: fixture(name)) }
     func on(_ match: String, status: Int = 200, json: String) { on(match, status: status, body: Data(json.utf8)) }
@@ -25,7 +26,10 @@ final class FakeTransport: Transport, @unchecked Sendable {
     func recover() { lock.withLock { error = nil } }
 
     func send(_ request: URLRequest, pin: String?) async throws -> (Data, Int) {
-        try lock.withLock {
+        if let certificate {
+            try CertificatePolicy.check(fingerprint: certificate.fingerprint, systemTrusted: certificate.systemTrusted, pin: pin)
+        }
+        return try lock.withLock {
             requests.append(request)
             if let error { throw error }
             let haystack = request.url!.absoluteString + " " + String(decoding: request.httpBody ?? Data(), as: UTF8.self)

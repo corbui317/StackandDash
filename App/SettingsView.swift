@@ -67,6 +67,17 @@ struct InstanceEditor: View {
     @State private var secret = ""
     @State private var result: TestResult?
     @State private var testing = false
+    @State private var untrusted: String?
+
+    private func test() {
+        guard let candidate = parsed else { return }
+        testing = true
+        Task {
+            result = await model.test(candidate, secret: secret)
+            if case .untrustedCertificate(let fingerprint) = result { untrusted = fingerprint }
+            testing = false
+        }
+    }
 
     private var parsed: Instance? {
         let text = address.trimmingCharacters(in: .whitespaces)
@@ -74,6 +85,8 @@ struct InstanceEditor: View {
               !instance.name.trimmingCharacters(in: .whitespaces).isEmpty
         else { return nil }
         var out = instance
+        // A pin belongs to one server; a new address starts over.
+        if instance.baseURL.host != url.host || instance.baseURL.port != url.port { out.certPin = nil }
         out.baseURL = url
         return out
     }
@@ -107,11 +120,18 @@ struct InstanceEditor: View {
                 SecureField(instance.kind == .plex ? "Plex token" : "API key", text: $secret)
             }
             Toggle("Read-only", isOn: $instance.readOnly)
+            if instance.certPin != nil {
+                LabeledContent("Trusted certificate") {
+                    Button("Forget certificate") { instance.certPin = nil }
+                }
+            }
             switch result {
             case .success:
                 Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             case .failure(let message):
                 Label(message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
+            case .untrustedCertificate:
+                Label("The server's certificate is not trusted yet.", systemImage: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
             case nil:
                 EmptyView()
             }
@@ -121,14 +141,7 @@ struct InstanceEditor: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem {
-                Button(testing ? "Testing…" : "Test") {
-                    guard let candidate = parsed else { return }
-                    testing = true
-                    Task {
-                        result = await model.test(candidate, secret: secret)
-                        testing = false
-                    }
-                }
+                Button(testing ? "Testing…" : "Test") { test() }
                 .disabled(parsed == nil || testing)
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -137,6 +150,18 @@ struct InstanceEditor: View {
                 }
                 .disabled(parsed == nil)
             }
+        }
+        .alert("Trust this certificate?", isPresented: Binding(get: { untrusted != nil }, set: { if !$0 { untrusted = nil } }), presenting: untrusted) { fingerprint in
+            Button("Trust") {
+                if let candidate = parsed {
+                    instance.baseURL = candidate.baseURL
+                    instance.certPin = fingerprint
+                    test()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { fingerprint in
+            Text("This server uses a certificate your Mac doesn't trust, which is normal for a self-signed one. Only continue if this is your server. StacknDash will accept this certificate and no other.\n\nSHA-256: \(fingerprint)")
         }
         .onAppear {
             if instance.baseURL.host != nil { address = instance.baseURL.absoluteString }

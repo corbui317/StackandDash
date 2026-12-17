@@ -8,6 +8,7 @@ enum APIError: Error {
     case http(Int)
     case malformed(String)
     case message(String)
+    case insecureHTTP
 }
 
 /// One instance's connection: builds requests, checks status codes, decodes JSON.
@@ -23,13 +24,14 @@ struct Client: Sendable {
             parts.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
             url = parts.url ?? url
         }
+        guard HostPolicy.allows(url) else { throw APIError.insecureHTTP }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
-        let (data, status) = try await transport.send(request, pin: nil)
+        let (data, status) = try await transport.send(request, pin: instance.certPin)
         switch status {
         case 200..<300: return data
         case 401, 403: throw APIError.auth(status)
