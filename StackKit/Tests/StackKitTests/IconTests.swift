@@ -1,0 +1,73 @@
+import Foundation
+import Testing
+@testable import StackKit
+
+struct IconTests {
+    func store(_ t: FakeTransport) -> IconStore {
+        IconStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), transport: t)
+    }
+
+    @Test func supportedAppsUseTheirOwnName() {
+        #expect(IconName.slug(kind: .radarr, image: "lscr.io/linuxserver/radarr", name: "Movies") == "radarr")
+        #expect(IconName.slug(kind: .docker, image: "", name: "Docker") == "docker")
+    }
+
+    @Test func otherContainersUseTheirImageName() {
+        #expect(IconName.slug(kind: nil, image: "ghcr.io/paperless-ngx/paperless-ngx:2.1", name: "docs") == "paperless-ngx")
+        #expect(IconName.slug(kind: nil, image: "docker.io/library/Redis@sha256:abc", name: "cache") == "redis")
+        #expect(IconName.slug(kind: nil, image: "", name: "My App!") == "myapp")
+        #expect(IconName.slug(kind: nil, image: "", name: "!!") == nil)
+    }
+
+    @Test func anIconIsFetchedOnceThenServedFromDisk() async {
+        let t = FakeTransport()
+        t.on("radarr.png", json: "PNG")
+        let s = store(t)
+        #expect(await s.icon(slug: "radarr", download: true) == Data("PNG".utf8))
+        #expect(await s.icon(slug: "radarr", download: true) == Data("PNG".utf8))
+        #expect(t.requests.count == 1)
+        #expect(t.requests.first?.url?.host == "cdn.jsdelivr.net")
+    }
+
+    @Test func withDownloadsOffNoRequestIsMade() async {
+        let t = FakeTransport()
+        t.on("radarr.png", json: "PNG")
+        #expect(await store(t).icon(slug: "radarr", download: false) == nil)
+        #expect(t.requests.isEmpty)
+    }
+
+    @Test func aCachedIconStillShowsWithDownloadsOff() async {
+        let t = FakeTransport()
+        t.on("radarr.png", json: "PNG")
+        let s = store(t)
+        _ = await s.icon(slug: "radarr", download: true)
+        #expect(await s.icon(slug: "radarr", download: false) == Data("PNG".utf8))
+    }
+
+    @Test func aMissingIconIsNotAskedForAgain() async {
+        let t = FakeTransport()
+        let s = store(t)
+        #expect(await s.icon(slug: "nothing", download: true) == nil)
+        #expect(await s.icon(slug: "nothing", download: true) == nil)
+        #expect(t.requests.count == 1)
+    }
+
+    @Test func offlineIsRetriedLater() async {
+        let t = FakeTransport()
+        t.fail(.notConnectedToInternet)
+        let s = store(t)
+        #expect(await s.icon(slug: "plex", download: true) == nil)
+        t.recover()
+        t.on("plex.png", json: "PNG")
+        #expect(await s.icon(slug: "plex", download: true) == Data("PNG".utf8))
+    }
+
+    @Test func aCustomIconIsKeptAndPrefsLoadWithoutTheNewFields() throws {
+        let s = store(FakeTransport())
+        let name = try s.saveCustom(Data("X".utf8), for: "tile")
+        #expect(s.custom(name) == Data("X".utf8))
+        let old = try JSONDecoder().decode(BoardPrefs.self, from: Data("{}".utf8))
+        #expect(old.downloadIcons)
+        #expect(old.customIcons.isEmpty)
+    }
+}

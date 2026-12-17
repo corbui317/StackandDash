@@ -49,6 +49,7 @@ struct SettingsView: View {
             .padding([.horizontal, .top], 12)
             HStack {
                 LaunchAtLoginToggle()
+                Toggle("Download app icons", isOn: Binding(get: { model.boardPrefs.downloadIcons }, set: { model.setDownloadIcons($0) }))
                 Spacer()
             }
             .padding(12)

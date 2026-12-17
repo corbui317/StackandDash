@@ -1,3 +1,4 @@
+import AppKit
 import StackKit
 import SwiftUI
 
@@ -94,6 +95,7 @@ struct CollapseButton: View {
 struct StackRowView: View {
     @Environment(AppModel.self) private var model
     @State private var restarting: (name: String, target: Board.RestartTarget)?
+    @State private var iconFor: String?
     let stack: Board.StackRow
 
     var body: some View {
@@ -120,6 +122,10 @@ struct StackRowView: View {
                                 .contextMenu {
                                     let hidden = model.boardPrefs.hiddenTiles.contains(tile.id)
                                     Button(hidden ? "Show" : "Hide", systemImage: hidden ? "eye" : "eye.slash") { model.toggle(\.hiddenTiles, tile.id) }
+                                    Button("Choose icon…", systemImage: "photo") { iconFor = tile.id }
+                                    if model.boardPrefs.customIcons[tile.id] != nil {
+                                        Button("Remove custom icon", systemImage: "photo.badge.minus") { model.clearCustomIcon(for: tile.id) }
+                                    }
                                     if !tile.isApp, let target = tile.restart, !model.isReadOnly(target.instance) {
                                         Button("Restart…", systemImage: "arrow.clockwise") { restarting = (tile.name, target) }
                                     }
@@ -128,6 +134,13 @@ struct StackRowView: View {
                     }
                 }
             }
+        }
+        .fileImporter(isPresented: Binding(get: { iconFor != nil }, set: { if !$0 { iconFor = nil } }), allowedContentTypes: [.image]) { picked in
+            guard let tile = iconFor, let url = try? picked.get() else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url), NSImage(data: data) != nil { model.setCustomIcon(data, for: tile) }
+            else { model.actionError = "That file is not an image." }
         }
         .confirmationDialog("Restart \(restarting?.name ?? "")?", isPresented: Binding(get: { restarting != nil }, set: { if !$0 { restarting = nil } }), titleVisibility: .visible) {
             Button("Restart", role: .destructive) {
@@ -154,6 +167,38 @@ struct MonogramBadge: View {
     }
 }
 
+/// A tile's icon: the one the user picked, else the app's from dashboard-icons, else its letters on a tinted disc.
+struct TileIcon: View {
+    @Environment(AppModel.self) private var model
+    let tile: Board.Tile
+    let tint: Color
+    @State private var image: NSImage?
+
+    private var slug: String? { IconName.slug(kind: tile.kind, image: tile.image, name: tile.name) }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFit().padding(4)
+                    .frame(width: 38, height: 38)
+                    .background(tint.opacity(0.10), in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
+            } else {
+                MonogramBadge(text: tile.monogram, tint: tint)
+            }
+        }
+        .task(id: "\(model.boardPrefs.customIcons[tile.id] ?? slug ?? "")-\(model.boardPrefs.downloadIcons)") {
+            if let name = model.boardPrefs.customIcons[tile.id] {
+                image = model.icons.custom(name).flatMap(NSImage.init(data:))
+            } else if let slug {
+                image = await model.icons.icon(slug: slug, download: model.boardPrefs.downloadIcons).flatMap(NSImage.init(data:))
+            } else {
+                image = nil
+            }
+        }
+    }
+}
+
 /// A tile for any container: its name, a monogram and whether it is running.
 struct BasicTile: View {
     let tile: Board.Tile
@@ -161,7 +206,7 @@ struct BasicTile: View {
     var body: some View {
         let tint: Color = tile.isRunning ? .green : .gray
         HStack(spacing: 10) {
-            MonogramBadge(text: tile.monogram, tint: tint)
+            TileIcon(tile: tile, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tile.name).font(.headline).lineLimit(1)
                 Text(tile.isRunning ? "Running" : "Stopped").font(.caption).foregroundStyle(.secondary)

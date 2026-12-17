@@ -12,6 +12,10 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     public var collapsed: Set<String> = []
     /// Suggestions the user turned down.
     public var dismissedSuggestions: Set<String> = []
+    /// Fetch app icons from the dashboard-icons CDN. On by default.
+    public var downloadIcons = true
+    /// Tile id -> name of the icon the user picked for it.
+    public var customIcons: [String: String] = [:]
 
     public init() {}
 
@@ -22,6 +26,8 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         hiddenTiles = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenTiles) ?? []
         showInfrastructure = try c.decodeIfPresent(Set<String>.self, forKey: .showInfrastructure) ?? []
         collapsed = try c.decodeIfPresent(Set<String>.self, forKey: .collapsed) ?? []
+        downloadIcons = try c.decodeIfPresent(Bool.self, forKey: .downloadIcons) ?? true
+        customIcons = try c.decodeIfPresent([String: String].self, forKey: .customIcons) ?? [:]
         dismissedSuggestions = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedSuggestions) ?? []
     }
 

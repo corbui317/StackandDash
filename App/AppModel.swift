@@ -25,12 +25,15 @@ final class AppModel {
     private let store = SharedStore.standard()
     private let secrets: any SecretStore
     private let engine: Engine
+    let icons: IconStore
 
     init() {
         secrets = KeychainStore(accessGroup: SharedStore.teamScoped(Bundle.main.object(forInfoDictionaryKey: "KeychainGroup") as? String))
         let saved = store.loadSnapshot()
         snapshot = saved
-        engine = Engine(transport: URLSessionTransport(), snapshot: saved)
+        let transport = URLSessionTransport()
+        engine = Engine(transport: transport, snapshot: saved)
+        icons = IconStore(directory: store.directory, transport: transport)
         do {
             instances = try store.loadInstances()
         } catch {
@@ -50,6 +53,23 @@ final class AppModel {
     var suggestions: [Suggestion] { snapshot.suggestions(dismissed: boardPrefs.dismissedSuggestions) }
 
     func dismiss(_ suggestion: Suggestion) { toggle(\.dismissedSuggestions, suggestion.id) }
+
+    func setDownloadIcons(_ on: Bool) {
+        boardPrefs.downloadIcons = on
+        try? store.saveBoardPrefs(boardPrefs)
+    }
+
+    func setCustomIcon(_ data: Data, for tile: String) {
+        do {
+            boardPrefs.customIcons[tile] = try icons.saveCustom(data, for: tile)
+            try store.saveBoardPrefs(boardPrefs)
+        } catch { actionError = "Could not save that icon: \(error.localizedDescription)" }
+    }
+
+    func clearCustomIcon(for tile: String) {
+        boardPrefs.customIcons[tile] = nil
+        try? store.saveBoardPrefs(boardPrefs)
+    }
 
     func toggle(_ set: WritableKeyPath<BoardPrefs, Set<String>>, _ id: String) {
         if boardPrefs[keyPath: set].remove(id) == nil { boardPrefs[keyPath: set].insert(id) }

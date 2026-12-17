@@ -78,7 +78,7 @@ struct CardFace: View {
                         .frame(width: 38, height: 38).background(card.status.color.opacity(0.18), in: .circle)
                         .accessibilityHidden(true)
                 } else {
-                    MonogramBadge(text: tile.monogram, tint: card.status.color)
+                    TileIcon(tile: tile, tint: card.status.color)
                 }
                 Text(card.name).font(.headline).lineLimit(1)
                 Spacer(minLength: 0)
