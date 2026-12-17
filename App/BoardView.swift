@@ -3,12 +3,17 @@ import SwiftUI
 
 struct BoardView: View {
     @Environment(AppModel.self) private var model
+    @State private var filter = BoardFilter.all
 
     var body: some View {
         ScrollView {
             if let board = model.snapshot.board {
+                let shown = board.filtered(model.boardPrefs, filter)
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    ForEach(board.sections) { ServerSectionView(section: $0) }
+                    ForEach(shown.sections) { ServerSectionView(section: $0) }
+                    if shown.sections.isEmpty {
+                        ContentUnavailableView(filter == .problems ? "All is well" : "Nothing here", systemImage: filter == .problems ? "checkmark.circle" : "eye.slash")
+                    }
                 }
                 .padding(20)
             } else {
@@ -22,6 +27,12 @@ struct BoardView: View {
                 .padding(.top, 60)
             }
         }
+        .toolbar {
+            Picker("Show", selection: $filter) {
+                ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
         .background {
             LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.10), .teal.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
@@ -30,11 +41,14 @@ struct BoardView: View {
 }
 
 struct ServerSectionView: View {
+    @Environment(AppModel.self) private var model
     let section: Board.ServerSection
+    private var collapsed: Bool { model.boardPrefs.collapsed.contains(section.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
+                CollapseButton(id: section.id, name: section.name)
                 Image(systemName: section.online ? "server.rack" : "exclamationmark.triangle.fill")
                     .foregroundStyle(section.online ? Color.secondary : Color.red)
                     .accessibilityHidden(true)
@@ -47,27 +61,56 @@ struct ServerSectionView: View {
             if section.stacks.isEmpty {
                 Text("No containers").foregroundStyle(.secondary)
             }
-            ForEach(section.stacks) { StackRowView(stack: $0) }
+            if !collapsed { ForEach(section.stacks) { StackRowView(stack: $0) } }
         }
     }
 }
 
+struct CollapseButton: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    let name: String
+
+    var body: some View {
+        let collapsed = model.boardPrefs.collapsed.contains(id)
+        Button { model.toggle(\.collapsed, id) } label: {
+            Image(systemName: "chevron.right").rotationEffect(.degrees(collapsed ? 0 : 90)).frame(width: 14)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(collapsed ? "Expand \(name)" : "Collapse \(name)")
+    }
+}
+
 struct StackRowView: View {
+    @Environment(AppModel.self) private var model
     let stack: Board.StackRow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                CollapseButton(id: stack.id, name: stack.name)
                 Text(stack.name).font(.headline)
                 Spacer()
+                if stack.hasInfrastructure {
+                    Toggle("Show infrastructure", isOn: Binding(
+                        get: { model.boardPrefs.showInfrastructure.contains(stack.id) },
+                        set: { _ in model.toggle(\.showInfrastructure, stack.id) }))
+                        .toggleStyle(.switch).controlSize(.mini).font(.caption)
+                }
                 Text("\(stack.running) of \(stack.total) running")
                     .foregroundStyle(stack.running == stack.total ? Color.secondary : Color.orange)
                     .font(.subheadline)
             }
-            GlassEffectContainer(spacing: 12) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12, alignment: .top)], spacing: 12) {
-                    ForEach(stack.tiles) { tile in
-                        if tile.isApp { DeckTile(tile: tile) } else { BasicTile(tile: tile) }
+            if !model.boardPrefs.collapsed.contains(stack.id) {
+                GlassEffectContainer(spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12, alignment: .top)], spacing: 12) {
+                        ForEach(stack.tiles) { tile in
+                            Group { if tile.isApp { DeckTile(tile: tile) } else { BasicTile(tile: tile) } }
+                                .contextMenu {
+                                    let hidden = model.boardPrefs.hiddenTiles.contains(tile.id)
+                                    Button(hidden ? "Show" : "Hide", systemImage: hidden ? "eye" : "eye.slash") { model.toggle(\.hiddenTiles, tile.id) }
+                                }
+                        }
                     }
                 }
             }

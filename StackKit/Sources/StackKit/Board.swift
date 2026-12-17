@@ -18,8 +18,11 @@ public struct Board: Equatable, Sendable {
         public var id: String
         public var name: String
         public var tiles: [Tile]
-        public var running: Int { tiles.filter(\.isRunning).count }
-        public var total: Int { tiles.count }
+        /// Set when the board is filtered, so the counts still cover the whole stack.
+        var counted: [Tile]?
+        public var running: Int { (counted ?? tiles).filter(\.isRunning).count }
+        public var total: Int { (counted ?? tiles).count }
+        public var hasInfrastructure: Bool { (counted ?? tiles).contains { $0.isInfrastructure } }
     }
 
     public struct Tile: Equatable, Identifiable, Sendable {
@@ -34,6 +37,15 @@ public struct Board: Equatable, Sendable {
         /// One card per configured instance attached to this container. Empty for a basic tile.
         public var cards: [Card]
         public var isApp: Bool { !cards.isEmpty }
+
+        /// Databases, caches, proxies and helpers: things a stack needs but nobody looks at. A configured app never counts.
+        public var isInfrastructure: Bool {
+            guard !isApp else { return false }
+            let base = image.split(separator: "/").last.map { $0.split(separator: ":").first.map(String.init) ?? "" }?.lowercased() ?? ""
+            return Self.infrastructure.contains { base.hasPrefix($0) }
+        }
+        static let infrastructure = ["postgres", "mariadb", "mysql", "mongo", "redis", "valkey", "memcached", "traefik", "caddy",
+                                     "watchtower", "haproxy", "nginx-proxy-manager", "cloudflared", "docker-socket-proxy"]
 
         /// What the user flips through: "All" first when there is more than one instance.
         public var deck: [Card] { cards.count > 1 ? [Card.all(cards)] + cards : cards }

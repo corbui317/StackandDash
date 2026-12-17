@@ -42,6 +42,11 @@ final class AppModel {
         startPolling()
     }
 
+    func toggle(_ set: WritableKeyPath<BoardPrefs, Set<String>>, _ id: String) {
+        if boardPrefs[keyPath: set].remove(id) == nil { boardPrefs[keyPath: set].insert(id) }
+        try? store.saveBoardPrefs(boardPrefs)
+    }
+
     func setTopCard(_ card: String, on tile: String) {
         boardPrefs.topCard[tile] = card
         try? store.saveBoardPrefs(boardPrefs)
