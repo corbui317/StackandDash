@@ -2,6 +2,7 @@ import StackKit
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
+    case overview = "Overview"
     case downloads = "Downloads"
     case calendar = "Calendar"
     case libraryHealth = "Missing & Health"
@@ -15,6 +16,7 @@ enum Page: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var symbol: String {
         switch self {
+        case .overview: "square.grid.2x2"
         case .downloads: "arrow.down.circle"
         case .calendar: "calendar"
         case .libraryHealth: "stethoscope"
@@ -30,7 +32,7 @@ enum Page: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var page: Page? = .downloads
+    @State private var page: Page? = .overview
 
     var body: some View {
         NavigationSplitView {
@@ -51,7 +53,8 @@ struct RootView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(model.snapshot.unreachableHosts, id: \.self) { HostBanner(host: $0) }
-                        switch page ?? .downloads {
+                        switch page ?? .overview {
+                        case .overview: OverviewView { self.page = $0 }
                         case .downloads: DownloadsView()
                         case .calendar: CalendarView()
                         case .libraryHealth: LibraryHealthView()
@@ -65,7 +68,7 @@ struct RootView: View {
                     }
                 }
             }
-            .navigationTitle((page ?? .downloads).rawValue)
+            .navigationTitle((page ?? .overview).rawValue)
             .toolbar {
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
             }
