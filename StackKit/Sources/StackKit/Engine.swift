@@ -26,17 +26,18 @@ public actor Engine {
     private var running: Task<RefreshResult, Never>?
 
     /// Refreshes run one at a time, so failure counts and alerts never interleave.
-    public func refresh(_ instances: [Instance], secrets: [UUID: String]) async -> RefreshResult {
+    /// `interval` is the current poll interval: a failure counts toward "down" only if that long has passed since the last one that did.
+    public func refresh(_ instances: [Instance], secrets: [UUID: String], interval: TimeInterval = 10) async -> RefreshResult {
         let previous = running
         let task = Task {
             _ = await previous?.value
-            return await performRefresh(instances, secrets: secrets)
+            return await performRefresh(instances, secrets: secrets, interval: interval)
         }
         running = task
         return await task.value
     }
 
-    private func performRefresh(_ instances: [Instance], secrets: [UUID: String]) async -> RefreshResult {
+    private func performRefresh(_ instances: [Instance], secrets: [UUID: String], interval: TimeInterval) async -> RefreshResult {
         let fetched = await withTaskGroup(of: (UUID, Result<IntegrationData, any Error>, TimeInterval).self) { group in
             for instance in instances {
                 let client = client(instance, secret: secrets[instance.id] ?? "")
@@ -72,7 +73,13 @@ public actor Engine {
                 (s.status, s.error) = Self.describe(error, secret: secrets[instance.id] ?? "")
                 s.data = previous[instance.id]?.data
                 s.asOf = previous[instance.id]?.asOf
-                s.failures = (previous[instance.id]?.failures ?? 0) + 1
+                s.failures = previous[instance.id]?.failures ?? 0
+                s.countedAt = previous[instance.id]?.countedAt
+                // One second of slack for timer jitter. Manual refreshes in between update status but don't count.
+                if s.countedAt.map({ date.timeIntervalSince($0) >= interval - 1 }) ?? true {
+                    s.failures += 1
+                    s.countedAt = date
+                }
             }
             return s
         })

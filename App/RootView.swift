@@ -74,6 +74,13 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 440)
+        .background {
+            // A separate view, because two alerts on one view shadow each other.
+            Color.clear.alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+        }
         .alert("That didn't work", isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } })) {
         } message: {
             Text(model.actionError ?? "")

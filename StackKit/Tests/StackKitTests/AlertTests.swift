@@ -7,8 +7,12 @@ struct AlertTests {
     let i = radarr()
 
     @Test func downOnceOnSecondFailureThenRecoveredOnce() async {
-        let engine = Engine(transport: t)
-        func kinds() async -> [AlertKind] { await engine.refresh([i], secrets: [:]).alerts.map(\.kind) }
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
+        func kinds() async -> [AlertKind] {
+            clock.date += 10
+            return await engine.refresh([i], secrets: [:]).alerts.map(\.kind)
+        }
         #expect(await kinds() == [])
         t.fail(.timedOut)
         #expect(await kinds() == [])
@@ -67,18 +71,18 @@ struct AlertTests {
         var alerts: [AlertKind] = []
         for _ in 0..<3 { alerts += await engine.refresh([i], secrets: [:]).alerts.map(\.kind) }
         let down = await engine.snapshot.instances[0].isDown
-        withKnownIssue("bug 1: manual refreshes count as health checks, so a burst of them marks a service down") {
-            #expect([alerts.contains(.down), down] == [false, false])
-        }
+        #expect([alerts.contains(.down), down] == [false, false])
     }
 
     @Test func mutedTypeIsSilentForThatInstanceOnly() async {
         var muted = i
         muted.mutedAlerts = [.down]
         let other = radarr("Other", url: "http://other.local:7878")
-        let engine = Engine(transport: t)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
         t.fail(.timedOut)
         _ = await engine.refresh([muted, other], secrets: [:])
+        clock.date += 10
         #expect(await engine.refresh([muted, other], secrets: [:]).alerts.map(\.instanceName) == ["Other"])
     }
 }

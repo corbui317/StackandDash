@@ -26,6 +26,7 @@ struct DetectTests {
 
     @Test func komodo() async {
         let t = FakeTransport()
+        t.on("ListServers", json: #"[{"id":"srv1","info":{"address":"https://periphery:8120"}}]"#)
         t.on("ListAllDockerContainers", fixture: "komodo-containers.json")
         let result = await Engine(transport: t).detect(.komodo, at: URL(string: "http://100.64.0.5:9120")!, secret: "k\ns")
         #expect(summary(result) == ["glances glances http://100.64.0.5:61208", "radarr radarr http://100.64.0.5:7878"])
@@ -38,9 +39,7 @@ struct DetectTests {
         t.on("ListAllDockerContainers", json: #"[{"server_id":"srv1","name":"radarr","image":"lscr.io/linuxserver/radarr:latest","ports":[]},{"server_id":"srv2","name":"sonarr","image":"lscr.io/linuxserver/sonarr:latest","ports":[]}]"#)
         let found = summary(await Engine(transport: t).detect(.komodo, at: URL(string: "http://100.64.0.5:9120")!, secret: "k\ns"))
         #expect(found.contains("radarr radarr http://100.64.0.5:7878"))
-        withKnownIssue("bug 3: auto-detect uses the manager host for containers on other servers") {
-            #expect(found.filter { $0.hasPrefix("sonarr") && $0.contains("100.64.0.5") } == [])
-        }
+        #expect(found.contains("sonarr sonarr http://10.0.0.6:8989"))
     }
 
     @Test func portainerContainerInAnotherEnvironmentIsNotPutOnTheManagerHost() async {
@@ -50,9 +49,14 @@ struct DetectTests {
         t.on("/api/endpoints/2/docker/containers/json", json: #"[{"Image":"lscr.io/linuxserver/sonarr","Names":["/sonarr"],"Ports":[]}]"#)
         let found = summary(await Engine(transport: t).detect(.portainer, at: URL(string: "https://nas.local:9443")!, secret: "ptr"))
         #expect(found.contains("radarr radarr http://nas.local:7878"))
-        withKnownIssue("bug 3: auto-detect uses the manager host for containers in other environments") {
-            #expect(found.filter { $0.hasPrefix("sonarr") && $0.contains("nas.local") } == [])
-        }
+        #expect(found.contains("sonarr sonarr http://10.0.0.6:8989"))
+    }
+
+    @Test func containerWhoseServerHasNoAddressIsSkipped() async {
+        let t = FakeTransport()
+        t.on("ListServers", json: #"[{"id":"srv2","info":{"address":""}}]"#)
+        t.on("ListAllDockerContainers", json: #"[{"server_id":"srv2","name":"sonarr","image":"lscr.io/linuxserver/sonarr"}]"#)
+        #expect(await Engine(transport: t).detect(.komodo, at: URL(string: "http://nas.local:9120")!, secret: "k\ns") == .found([]))
     }
 
     @Test func failureIsReported() async {

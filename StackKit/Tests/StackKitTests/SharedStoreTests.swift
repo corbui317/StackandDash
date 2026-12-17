@@ -11,12 +11,19 @@ struct SharedStoreTests {
         let json = #"[{"id":"6F1D3A0C-1B2E-4C5D-8E9F-0A1B2C3D4E5F","name":"Radarr","kind":"radarr","baseURL":"http://nas.local:7878","readOnly":false}]"#
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         try Data(json.utf8).write(to: store.directory.appendingPathComponent("instances.json"))
-        withKnownIssue("bug 2: instances.json without readOnly or mutedAlerts fails to decode") {
-            let loaded = try store.loadInstances()
-            #expect(loaded.map(\.name) == ["Radarr"])
-            #expect(loaded.first?.readOnly == false)
-            #expect(loaded.first?.mutedAlerts == [])
-        }
+        let loaded = try store.loadInstances()
+        #expect(loaded.map(\.name) == ["Radarr"])
+        #expect(loaded.first?.readOnly == false)
+        #expect(loaded.first?.mutedAlerts == [])
+    }
+
+    @Test func unreadableFileSurvivesTheNextSave() throws {
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: store.directory.appendingPathComponent("instances.json"))
+        #expect(throws: (any Error).self) { try store.loadInstances() }
+        let backup = try store.setAsideInstances()
+        try store.saveInstances([radarr()])
+        #expect(try String(contentsOf: backup, encoding: .utf8) == "not json")
     }
 
     @Test func savedInstancesRoundTrip() throws {

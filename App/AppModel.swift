@@ -13,6 +13,8 @@ final class AppModel {
     }
     private var polling: Task<Void, Never>?
     private var lastPoll: Date?
+    /// Set when instances.json is unreadable and could not be moved aside.
+    private var savingBlocked = false
     private var widgetReload: (date: Date, health: Health)?
 
     private let store = SharedStore.standard()
@@ -25,7 +27,17 @@ final class AppModel {
         let saved = store.loadSnapshot()
         snapshot = saved
         engine = Engine(transport: URLSessionTransport(), snapshot: saved)
-        do { instances = try store.loadInstances() } catch { errorMessage = "Could not read your instances: \(error.localizedDescription)" }
+        do {
+            instances = try store.loadInstances()
+        } catch {
+            do {
+                let backup = try store.setAsideInstances()
+                errorMessage = "StacknDash could not read your saved services, so it kept the file as \(backup.path) and started with an empty list. Nothing was deleted."
+            } catch let moveError {
+                savingBlocked = true
+                errorMessage = "StacknDash could not read your saved services or back up the file (\(moveError.localizedDescription)). Changes are turned off so the file isn't overwritten."
+            }
+        }
         startPolling()
     }
 
@@ -52,7 +64,7 @@ final class AppModel {
         for instance in current {
             keys[instance.id] = try? secrets.secret(for: instance.id)
         }
-        let result = await engine.refresh(current, secrets: keys)
+        let result = await engine.refresh(current, secrets: keys, interval: windowOpen ? 10 : 60)
         snapshot = result.snapshot
         try? store.saveSnapshot(snapshot)
         await Notifier.post(result.alerts)
@@ -93,6 +105,10 @@ final class AppModel {
     /// Returns false (and sets `errorMessage`) if nothing could be saved.
     @discardableResult
     func save(_ instance: Instance, secret: String) -> Bool {
+        guard !savingBlocked else {
+            errorMessage = "Your saved services could not be read, so changes are turned off to protect the file."
+            return false
+        }
         var updated = instances
         if let i = updated.firstIndex(where: { $0.id == instance.id }) { updated[i] = instance } else { updated.append(instance) }
         do {
@@ -108,6 +124,7 @@ final class AppModel {
     }
 
     func delete(_ instance: Instance) {
+        guard !savingBlocked else { return }
         let updated = instances.filter { $0.id != instance.id }
         do {
             try store.saveInstances(updated)

@@ -21,6 +21,12 @@ public struct SharedStore: Sendable {
     public func loadInstances() throws -> [Instance] {
         try load([Instance].self, "instances.json") ?? []
     }
+    /// Moves an unreadable instances.json out of the way, so later saves can't destroy it. Returns where it went.
+    public func setAsideInstances() throws -> URL {
+        let backup = directory.appendingPathComponent("instances.unreadable-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at: directory.appendingPathComponent("instances.json"), to: backup)
+        return backup
+    }
     public func saveInstances(_ instances: [Instance]) throws { try save(instances, "instances.json") }
     public func loadSnapshot() -> Snapshot { (try? load(Snapshot.self, "snapshot.json")) ?? Snapshot() }
     public func saveSnapshot(_ snapshot: Snapshot) throws { try save(snapshot, "snapshot.json") }

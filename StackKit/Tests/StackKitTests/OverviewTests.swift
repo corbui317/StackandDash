@@ -6,10 +6,12 @@ struct OverviewTests {
     @Test func greenThenYellowOnFirstFailureThenRedWhenDown() async {
         let t = radarrTransport()
         let i = radarr()
-        let engine = Engine(transport: t)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
         #expect(await engine.refresh([i], secrets: [:]).snapshot.health == .green)
         t.fail(.timedOut)
         #expect(await engine.refresh([i], secrets: [:]).snapshot.health == .yellow)
+        clock.date += 10
         #expect(await engine.refresh([i], secrets: [:]).snapshot.health == .red)
     }
 
@@ -17,8 +19,10 @@ struct OverviewTests {
         let t = FakeTransport()
         t.on("http", status: 401, json: "")
         let i = radarr()
-        let engine = Engine(transport: t)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
         _ = await engine.refresh([i], secrets: [:])
+        clock.date += 10
         #expect(await engine.refresh([i], secrets: [:]).snapshot.health == .red)
     }
 

@@ -6,10 +6,13 @@ struct HealthTests {
     @Test func downOnlyAfterTwoConsecutiveFailures() async {
         let t = radarrTransport()
         let i = radarr()
-        let engine = Engine(transport: t)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
         t.fail(.timedOut)
         #expect(await engine.refresh([i], secrets: [:]).snapshot.instances[0].isDown == false)
+        clock.date += 10
         #expect(await engine.refresh([i], secrets: [:]).snapshot.instances[0].isDown)
+        clock.date += 10
         t.recover()
         #expect(await engine.refresh([i], secrets: [:]).snapshot.instances[0].isDown == false)
         t.fail(.timedOut)
@@ -21,7 +24,7 @@ struct HealthTests {
         t.fail(.timedOut)
         let i = radarr()
         let saved = await Engine(transport: t).refresh([i], secrets: [:]).snapshot
-        #expect(await Engine(transport: t, snapshot: saved).refresh([i], secrets: [:]).snapshot.instances[0].isDown)
+        #expect(await Engine(transport: t, snapshot: saved, now: { Date() + 60 }).refresh([i], secrets: [:]).snapshot.instances[0].isDown)
     }
 
     @Test func oneBannerWhenEveryInstanceOnAHostFails() async {

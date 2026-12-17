@@ -23,6 +23,18 @@ public struct Instance: Codable, Identifiable, Hashable, Sendable {
         self.kind = kind
         self.baseURL = baseURL
     }
+
+    // Fields added after the first release must be optional on disk, or older files stop loading.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decode(AppKind.self, forKey: .kind)
+        baseURL = try c.decode(URL.self, forKey: .baseURL)
+        readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly) ?? false
+        certPin = try c.decodeIfPresent(String.self, forKey: .certPin)
+        mutedAlerts = try c.decodeIfPresent(Set<AlertKind>.self, forKey: .mutedAlerts) ?? []
+    }
 }
 
 public enum Status: String, Codable, Sendable {
@@ -60,6 +72,8 @@ public struct InstanceSnapshot: Codable, Identifiable, Equatable, Sendable {
     public var host: String = ""
     /// Consecutive failed checks.
     public var failures = 0
+    /// When the last failure that counted toward `failures` happened.
+    var countedAt: Date?
     public var isDown: Bool { failures >= 2 }
 }
 
