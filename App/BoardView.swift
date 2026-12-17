@@ -67,7 +67,7 @@ struct StackRowView: View {
             GlassEffectContainer(spacing: 12) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(stack.tiles) { tile in
-                        if let card = tile.cards.first { AppTile(tile: tile, card: card) } else { BasicTile(tile: tile) }
+                        if tile.isApp { DeckTile(tile: tile) } else { BasicTile(tile: tile) }
                     }
                 }
             }
@@ -110,40 +110,5 @@ struct BasicTile: View {
         .opacity(tile.isRunning ? 1 : 0.75)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(tile.name), \(tile.isRunning ? "running" : "stopped")")
-    }
-}
-
-/// A tile for a configured app: its live numbers up front, tinted by its health.
-struct AppTile: View {
-    let tile: Board.Tile
-    let card: Board.Card
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                MonogramBadge(text: tile.monogram, tint: card.status.color)
-                Text(card.name).font(.headline).lineLimit(1)
-                Spacer(minLength: 0)
-                Circle().fill(card.status.color).frame(width: 9, height: 9)
-            }
-            if card.figures.isEmpty {
-                Text(card.error ?? card.status.label).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 22) {
-                    ForEach(card.figures, id: \.label) { figure in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(figure.text).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                            Text(figure.label).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .opacity(card.error == nil ? 1 : 0.5)
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-        .glassEffect(.regular.tint(card.status.color.opacity(0.14)), in: .rect(cornerRadius: 22))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.name), \(card.status.label)")
     }
 }

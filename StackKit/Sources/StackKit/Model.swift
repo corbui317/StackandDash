@@ -39,6 +39,15 @@ public struct Instance: Codable, Identifiable, Hashable, Sendable {
 
 public enum Status: String, Codable, Sendable {
     case ok, slow, authFailed, unreachable
+
+    var severity: Int {
+        switch self {
+        case .ok: 0
+        case .slow: 1
+        case .authFailed: 2
+        case .unreachable: 3
+        }
+    }
 }
 
 public struct IntegrationData: Codable, Equatable, Sendable {

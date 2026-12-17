@@ -7,6 +7,7 @@ final class AppModel {
     private(set) var instances: [Instance] = []
     private(set) var snapshot: Snapshot
     var errorMessage: String?
+    private(set) var boardPrefs = BoardPrefs()
     var actionError: String?
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }
@@ -37,7 +38,13 @@ final class AppModel {
                 errorMessage = "StacknDash could not read your saved services or back up the file (\(moveError.localizedDescription)). Changes are turned off so the file isn't overwritten."
             }
         }
+        boardPrefs = store.loadBoardPrefs()
         startPolling()
+    }
+
+    func setTopCard(_ card: String, on tile: String) {
+        boardPrefs.topCard[tile] = card
+        try? store.saveBoardPrefs(boardPrefs)
     }
 
     /// Every 10 s while the window is open, every 60 s otherwise.

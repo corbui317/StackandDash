@@ -34,11 +34,17 @@ public struct Board: Equatable, Sendable {
         /// One card per configured instance attached to this container. Empty for a basic tile.
         public var cards: [Card]
         public var isApp: Bool { !cards.isEmpty }
+
+        /// What the user flips through: "All" first when there is more than one instance.
+        public var deck: [Card] { cards.count > 1 ? [Card.all(cards)] + cards : cards }
+        /// Any instance down, even one that isn't on top.
+        public var anyProblem: Bool { cards.contains { $0.isDown } }
     }
 
     /// One configured instance on a tile.
     public struct Card: Equatable, Identifiable, Sendable {
-        public var id: UUID
+        /// The instance's id, or "all" for the combined card.
+        public var id: String
         public var name: String
         public var status: Status
         public var error: String?
@@ -86,13 +92,14 @@ extension Snapshot {
             }.map { stack in
                 Board.StackRow(
                     id: "\(id)/\(stack)", name: stack,
-                    tiles: byStack[stack]!.map { Board.Tile($0, cards: claimed[$0.id] ?? []) }.sorted { order($0.name, $1.name) })
+                    tiles: Board.Tile.decks(byStack[stack]!.map { Board.Tile($0, cards: claimed[$0.id] ?? []) }, in: "\(id)/\(stack)")
+                        .sorted { order($0.name, $1.name) })
             }
             return Board.ServerSection(id: id, name: name, host: host, online: online, stacks: stacks)
         }.sorted { order($0.name, $1.name) }
 
         if !unattached.isEmpty {
-            let tiles = unattached.map { Board.Tile(app: $0) }.sorted { order($0.name, $1.name) }
+            let tiles = Board.Tile.decks(unattached.map { Board.Tile(app: $0) }, in: "\(Board.otherID)/apps").sorted { order($0.name, $1.name) }
             sections.append(.init(id: Board.otherID, name: "Other", host: nil, online: true,
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
@@ -101,8 +108,19 @@ extension Snapshot {
 }
 
 extension Board.Card {
+    /// The combined card of a deck. Cards that can't be reached don't count, unless none can.
+    static func all(_ cards: [Board.Card]) -> Board.Card {
+        let live = cards.filter { $0.error == nil }
+        let counted = live.isEmpty ? cards : live
+        let labels = counted.first?.figures.map(\.label) ?? []
+        let worst = cards.max { $0.status.severity < $1.status.severity }?.status ?? .ok
+        return Board.Card(
+            id: "all", name: "All", status: worst, error: nil, isDown: cards.contains { $0.isDown },
+            figures: labels.compactMap { label in Figure.combine(counted.compactMap { $0.figures.first { $0.label == label } }) })
+    }
+
     init(_ i: InstanceSnapshot) {
-        self.init(id: i.id, name: i.name, status: i.status, error: i.error, isDown: i.isDown, figures: i.error == nil || i.data != nil ? i.figures : [])
+        self.init(id: i.id.uuidString, name: i.name, status: i.status, error: i.error, isDown: i.isDown, figures: i.error == nil || i.data != nil ? i.figures : [])
     }
 }
 
@@ -111,6 +129,28 @@ extension Board.Tile {
         self.init(id: c.id, name: cards.first?.name ?? c.name, image: c.image, status: c.status.isEmpty ? c.state : c.status,
                   isRunning: c.isRunning, monogram: Self.monogram(cards.first?.name ?? c.name),
                   kind: Detector.match(image: c.image)?.kind, cards: cards)
+    }
+
+    /// Several instances of one app in the same place become one tile with a deck of cards.
+    static func decks(_ tiles: [Board.Tile], in place: String) -> [Board.Tile] {
+        var out: [Board.Tile] = []
+        for tile in tiles {
+            guard tile.isApp, let kind = tile.kind else { out.append(tile); continue }
+            let id = "deck/\(place)/\(kind.rawValue)"
+            if let i = out.firstIndex(where: { $0.id == id }) {
+                out[i].cards = (out[i].cards + tile.cards).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                out[i].isRunning = out[i].isRunning && tile.isRunning
+            } else if tiles.filter({ $0.isApp && $0.kind == kind }).count > 1 {
+                var merged = tile
+                merged.id = id
+                merged.name = kind.displayName
+                merged.monogram = monogram(kind.displayName)
+                out.append(merged)
+            } else {
+                out.append(tile)
+            }
+        }
+        return out
     }
 
     /// An instance with no container to sit on.
