@@ -50,6 +50,7 @@ final class AppModel {
         let result = await engine.refresh(current, secrets: keys)
         snapshot = result.snapshot
         try? store.saveSnapshot(snapshot)
+        await Notifier.post(result.alerts)
         // At most one reload a minute for changing numbers; a health change goes out at once.
         if widgetReload.map({ snapshot.date.timeIntervalSince($0.date) >= 55 || snapshot.health != $0.health }) ?? true {
             widgetReload = (snapshot.date, snapshot.health)

@@ -15,6 +15,7 @@ public struct QueueItem: Codable, Equatable, Identifiable, Sendable {
     public var progress: Double
     public var timeLeft: String?
     public var warning: Bool
+    public var failed: Bool
 }
 
 public struct CalendarItem: Codable, Equatable, Identifiable, Sendable {
@@ -160,7 +161,8 @@ struct Arr: Integration {
                     subtitle: r.episode?.label ?? r.title ?? "",
                     state: r.trackedDownloadState ?? r.status ?? "unknown",
                     progress: size > 0 ? 1 - (r.sizeleft ?? 0) / size : 0,
-                    timeLeft: r.timeleft, warning: (r.trackedDownloadStatus ?? "ok") != "ok")
+                    timeLeft: r.timeleft, warning: (r.trackedDownloadStatus ?? "ok") != "ok",
+                    failed: r.status == "failed" || r.trackedDownloadStatus == "error" || ["failed", "failedPending"].contains(r.trackedDownloadState))
             },
             calendar: calendar, missing: missing, health: health.map(\.message)))
     }

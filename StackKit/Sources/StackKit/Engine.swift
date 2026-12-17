@@ -8,6 +8,7 @@ public enum TestResult: Equatable, Sendable {
 
 public struct RefreshResult: Sendable {
     public var snapshot: Snapshot
+    public var alerts: [StackAlert]
 }
 
 public actor Engine {
@@ -75,7 +76,11 @@ public actor Engine {
             }
             return s
         })
-        return RefreshResult(snapshot: snapshot)
+        let settings = Dictionary(instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let alerts = snapshot.instances.flatMap {
+            AlertRules.alerts(from: previous[$0.id], to: $0, muted: settings[$0.id]?.mutedAlerts ?? [])
+        }
+        return RefreshResult(snapshot: snapshot, alerts: alerts)
     }
 
     public func test(_ instance: Instance, secret: String) async -> TestResult {

@@ -137,6 +137,7 @@ struct InstanceEditor: View {
                     Button("Forget certificate") { instance.certPin = nil }
                 }
             }
+            NotificationToggles(instance: $instance)
             switch result {
             case .success:
                 Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)

@@ -15,6 +15,7 @@ public struct Instance: Codable, Identifiable, Hashable, Sendable {
     public var readOnly = false
     /// SHA-256 of the server certificate the user chose to trust.
     public var certPin: String?
+    public var mutedAlerts: Set<AlertKind> = []
 
     public init(id: UUID = UUID(), name: String, kind: AppKind, baseURL: URL) {
         self.id = id
