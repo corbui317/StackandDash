@@ -64,6 +64,7 @@ public actor Engine {
             guard let (result, took) = fetched[instance.id] else { return nil }
             var s = InstanceSnapshot(id: instance.id, name: instance.name, kind: instance.kind, status: .ok)
             s.host = instance.baseURL.host ?? ""
+            s.port = instance.baseURL.port ?? (instance.baseURL.scheme == "https" ? 443 : 80)
             switch result {
             case .success(let data):
                 s.status = took > Self.slowAfter ? .slow : .ok

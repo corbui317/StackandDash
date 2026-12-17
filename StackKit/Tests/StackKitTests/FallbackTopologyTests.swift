@@ -50,7 +50,7 @@ struct FallbackTopologyTests {
         t.on("/containers/json", fixture: "docker-containers-labeled.json")
         let komodo = Instance(name: "Komodo", kind: .komodo, baseURL: URL(string: "http://100.64.0.5:9120")!)
         let board = await Engine(transport: t).refresh([docker, komodo], secrets: [:]).snapshot.board
-        #expect(board?.sections.map(\.name) == ["media-box", "notflix-server", "old-pi"])
+        #expect(board?.sections.map(\.name) == ["media-box", "notflix-server", "old-pi", "Other"])
     }
 
     @Test func dockerIsUsedWhenKomodoIsDown() async {
@@ -58,7 +58,7 @@ struct FallbackTopologyTests {
         t.on("/containers/json", fixture: "docker-containers-labeled.json")
         let komodo = Instance(name: "Komodo", kind: .komodo, baseURL: URL(string: "http://100.64.0.5:9120")!)
         let board = await Engine(transport: t).refresh([docker, komodo], secrets: [:]).snapshot.board
-        #expect(board?.sections.map(\.name) == ["Docker host"])
+        #expect(board?.sections.map(\.name) == ["Docker host", "Other"])
     }
 
     @Test func portainerAuthFailure() async {

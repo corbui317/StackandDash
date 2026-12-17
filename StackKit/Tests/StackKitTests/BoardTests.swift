@@ -11,8 +11,12 @@ struct BoardTests {
         t.on("ListAllDockerContainers", fixture: "komodo-containers-labeled.json")
         return t
     }()
+    /// The Komodo instance is itself an app with no container here, so it sits in "Other" after the servers.
     func board() async -> Board {
-        await Engine(transport: t).refresh([core], secrets: [core.id: "k\ns"]).snapshot.board!
+        var b = await Engine(transport: t).refresh([core], secrets: [core.id: "k\ns"]).snapshot.board!
+        #expect(b.sections.last?.name == "Other")
+        b.sections.removeLast()
+        return b
     }
 
     @Test func serversAreSectionsInNameOrder() async {
@@ -42,9 +46,8 @@ struct BoardTests {
         #expect(tiles.map(\.monogram) == ["P", "R", "R4"])
     }
 
-    @Test func noKomodoMeansNoBoard() async {
-        let snap = await Engine(transport: radarrTransport()).refresh([radarr()], secrets: [:]).snapshot
-        #expect(snap.board == nil)
+    @Test func nothingConfiguredMeansNoBoard() async {
+        #expect(await Engine(transport: t).refresh([], secrets: [:]).snapshot.board == nil)
     }
 
     @Test func containersOnAnUnknownServerGetASectionNamedAfterIt() async {
@@ -57,6 +60,6 @@ struct BoardTests {
         let engine = Engine(transport: t)
         _ = await engine.refresh([core], secrets: [:])
         t.fail(.timedOut)
-        #expect(await engine.refresh([core], secrets: [:]).snapshot.board?.sections.count == 3)
+        #expect(await engine.refresh([core], secrets: [:]).snapshot.board?.sections.count == 4)
     }
 }

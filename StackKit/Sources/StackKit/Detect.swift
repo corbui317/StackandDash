@@ -102,9 +102,14 @@ enum Detector {
         "tautulli": (.tautulli, 8181), "glances": (.glances, 61208), "komodo-core": (.komodo, 9120),
     ]
 
+    /// The supported app an image belongs to, and that app's usual port.
+    static func match(image: String) -> (kind: AppKind, port: Int)? {
+        let name = image.split(separator: "@")[safe: 0]?.split(separator: "/").last?.split(separator: ":").first
+        return name.flatMap { known[$0.lowercased()] }
+    }
+
     static func draft(for container: Found, host: String) -> DraftInstance? {
-        let path = container.image.split(separator: "@")[safe: 0]?.split(separator: "/").last?.split(separator: ":").first
-        guard let path, let match = known[path.lowercased()] else { return nil }
+        guard let match = match(image: container.image) else { return nil }
         let port = container.ports.first { $0.PrivatePort == match.port && $0.PublicPort != nil }?.PublicPort ?? match.port
         var parts = URLComponents()
         parts.scheme = "http"

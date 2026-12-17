@@ -72,6 +72,7 @@ public struct InstanceSnapshot: Codable, Identifiable, Equatable, Sendable {
     public var asOf: Date?
     public var data: IntegrationData?
     public var host: String = ""
+    public var port: Int?
     /// Consecutive failed checks.
     public var failures = 0
     /// When the last failure that counted toward `failures` happened.
