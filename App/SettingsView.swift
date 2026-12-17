@@ -46,9 +46,14 @@ struct SettingsView: View {
                 Button("Import from Homepage…") { picking = true }
                 Spacer()
             }
+            .padding([.horizontal, .top], 12)
+            HStack {
+                LaunchAtLoginToggle()
+                Spacer()
+            }
             .padding(12)
         }
-        .frame(width: 540, height: 400)
+        .frame(width: 600, height: 440)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.yaml]) { picked in
             do {
                 let url = try picked.get()

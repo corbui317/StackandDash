@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct StacknDashApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
 
     var body: some Scene {
@@ -9,6 +10,13 @@ struct StacknDashApp: App {
             RootView()
                 .environment(model)
         }
+        MenuBarExtra {
+            MenuBarView()
+                .environment(model)
+        } label: {
+            MenuBarIcon(health: model.snapshot.health)
+        }
+        .menuBarExtraStyle(.window)
         Settings {
             SettingsView()
                 .environment(model)
