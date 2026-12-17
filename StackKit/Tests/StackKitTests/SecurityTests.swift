@@ -1,6 +1,9 @@
 import Foundation
 import Testing
 @testable import StackKit
+#if canImport(Network)
+import Network
+#endif
 
 struct SecurityTests {
     func instance(pin: String?, url: String = "https://nas.local:7878") -> Instance {
@@ -47,4 +50,15 @@ struct SecurityTests {
         #expect(message.contains("https"))
         #expect(t.requests.isEmpty)
     }
+
+    #if canImport(Network)
+    /// Bug 4 check (did not reproduce): leading-zero octets are read as decimal by Network.framework, which URLSession
+    /// connects through on Apple platforms (inet_aton would read them as octal). HostPolicy must judge the same address.
+    @Test(arguments: ["010.1.1.1", "0100.64.1.1", "0172.016.1.1", "0177.0.0.1", "0x0a.1.1.1", "10.1", "167772161"])
+    func httpPolicyMatchesTheAddressURLSessionConnectsTo(host: String) {
+        let connectsTo = Network.IPv4Address(host).map { "\($0)" } ?? host
+        func allowed(_ host: String) -> Bool { HostPolicy.allows(URL(string: "http://\(host):7878")!) }
+        #expect(!allowed(host) || allowed(connectsTo))
+    }
+    #endif
 }

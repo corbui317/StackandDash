@@ -58,6 +58,20 @@ struct AlertTests {
         #expect(await engine.refresh([s], secrets: [:]).alerts.isEmpty)
     }
 
+    /// Bug 1: adding three drafts at once (DraftReviewSheet calls save, and so refresh, once per draft) checks an
+    /// unreachable one three times within a second. One outage observed in one burst is not two failed polls.
+    @Test func refreshesInOneBurstDoNotMarkDown() async {
+        let clock = Date(timeIntervalSince1970: 1_000_000)
+        let engine = Engine(transport: t, now: { clock })
+        t.fail(.cannotConnectToHost)
+        var alerts: [AlertKind] = []
+        for _ in 0..<3 { alerts += await engine.refresh([i], secrets: [:]).alerts.map(\.kind) }
+        let down = await engine.snapshot.instances[0].isDown
+        withKnownIssue("bug 1: manual refreshes count as health checks, so a burst of them marks a service down") {
+            #expect([alerts.contains(.down), down] == [false, false])
+        }
+    }
+
     @Test func mutedTypeIsSilentForThatInstanceOnly() async {
         var muted = i
         muted.mutedAlerts = [.down]
