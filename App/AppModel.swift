@@ -1,5 +1,6 @@
 import StackKit
 import SwiftUI
+import WidgetKit
 
 @MainActor @Observable
 final class AppModel {
@@ -11,6 +12,7 @@ final class AppModel {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
     private var polling: Task<Void, Never>?
+    private var widgetReload: (date: Date, health: Health)?
 
     private let store = SharedStore.standard()
     private let secrets: any SecretStore
@@ -48,6 +50,11 @@ final class AppModel {
         let result = await engine.refresh(current, secrets: keys)
         snapshot = result.snapshot
         try? store.saveSnapshot(snapshot)
+        // At most one reload a minute for changing numbers; a health change goes out at once.
+        if widgetReload.map({ snapshot.date.timeIntervalSince($0.date) >= 55 || snapshot.health != $0.health }) ?? true {
+            widgetReload = (snapshot.date, snapshot.health)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     func perform(_ action: Action, on id: UUID) {
