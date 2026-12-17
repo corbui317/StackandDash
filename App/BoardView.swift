@@ -93,6 +93,7 @@ struct CollapseButton: View {
 
 struct StackRowView: View {
     @Environment(AppModel.self) private var model
+    @State private var restarting: (name: String, target: Board.RestartTarget)?
     let stack: Board.StackRow
 
     var body: some View {
@@ -119,11 +120,22 @@ struct StackRowView: View {
                                 .contextMenu {
                                     let hidden = model.boardPrefs.hiddenTiles.contains(tile.id)
                                     Button(hidden ? "Show" : "Hide", systemImage: hidden ? "eye" : "eye.slash") { model.toggle(\.hiddenTiles, tile.id) }
+                                    if !tile.isApp, let target = tile.restart, !model.isReadOnly(target.instance) {
+                                        Button("Restart…", systemImage: "arrow.clockwise") { restarting = (tile.name, target) }
+                                    }
                                 }
                         }
                     }
                 }
             }
+        }
+        .confirmationDialog("Restart \(restarting?.name ?? "")?", isPresented: Binding(get: { restarting != nil }, set: { if !$0 { restarting = nil } }), titleVisibility: .visible) {
+            Button("Restart", role: .destructive) {
+                if let target = restarting?.target { model.perform(target.action, on: target.instance) }
+                restarting = nil
+            }
+        } message: {
+            Text("Komodo will restart this container. It is briefly unavailable.")
         }
     }
 }

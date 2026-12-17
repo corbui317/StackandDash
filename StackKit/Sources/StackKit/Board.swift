@@ -37,6 +37,8 @@ public struct Board: Equatable, Sendable {
         /// One card per configured instance attached to this container. Empty for a basic tile.
         public var cards: [Card]
         public var isApp: Bool { !cards.isEmpty }
+        /// How to restart this container; nil unless a Komodo source manages it.
+        public var restart: RestartTarget?
 
         /// Databases, caches, proxies and helpers: things a stack needs but nobody looks at. A configured app never counts.
         public var isInfrastructure: Bool {
@@ -51,6 +53,12 @@ public struct Board: Equatable, Sendable {
         public var deck: [Card] { cards.count > 1 ? [Card.all(cards)] + cards : cards }
         /// Any instance down, even one that isn't on top.
         public var anyProblem: Bool { cards.contains { $0.isDown } }
+    }
+
+    /// The Komodo instance that can restart a container, and what to ask it.
+    public struct RestartTarget: Equatable, Sendable {
+        public var instance: UUID
+        public var action: Action
     }
 
     /// One configured instance on a tile.
@@ -82,6 +90,13 @@ extension Snapshot {
             servers.append((c.serverID, c.serverID.split(separator: "/").last.map(String.init) ?? c.serverID, nil, true))
         }
 
+        let komodoSources = Set(instances.filter { $0.kind == .komodo }.map(\.id))
+        func restartTarget(_ c: TopologyData.Container) -> Board.RestartTarget? {
+            guard komodoSources.contains(c.source) else { return nil }
+            let prefix = c.source.uuidString + "/"
+            let server = c.serverID.hasPrefix(prefix) ? String(c.serverID.dropFirst(prefix.count)) : c.serverID
+            return .init(instance: c.source, action: .restartContainer(server: server, name: c.name))
+        }
         let (claimed, unattached) = Self.link(apps, in: topology, hostOf: { id in servers.first { $0.0 == id }?.2 })
 
         var sections = servers.map { id, name, host, online in
@@ -92,7 +107,7 @@ extension Snapshot {
             }.map { stack in
                 Board.StackRow(
                     id: "\(id)/\(stack)", name: stack,
-                    tiles: Board.Tile.decks(byStack[stack]!.map { Board.Tile($0, cards: claimed[$0.id] ?? []) }, in: "\(id)/\(stack)")
+                    tiles: Board.Tile.decks(byStack[stack]!.map { Board.Tile($0, cards: claimed[$0.id] ?? [], restart: restartTarget($0)) }, in: "\(id)/\(stack)")
                         .sorted { order($0.name, $1.name) })
             }
             return Board.ServerSection(id: id, name: name, host: host, online: online, stacks: stacks)
@@ -144,7 +159,8 @@ extension Board.Card {
 }
 
 extension Board.Tile {
-    init(_ c: TopologyData.Container, cards: [Board.Card] = []) {
+    init(_ c: TopologyData.Container, cards: [Board.Card] = [], restart: Board.RestartTarget? = nil) {
+        defer { self.restart = restart }
         self.init(id: c.id, name: cards.first?.name ?? c.name, image: c.image, status: c.status.isEmpty ? c.state : c.status,
                   isRunning: c.isRunning, monogram: Self.monogram(cards.first?.name ?? c.name),
                   kind: Detector.match(image: c.image)?.kind, cards: cards)
