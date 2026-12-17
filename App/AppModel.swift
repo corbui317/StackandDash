@@ -8,6 +8,10 @@ final class AppModel {
     private(set) var snapshot: Snapshot
     var errorMessage: String?
     private(set) var boardPrefs = BoardPrefs()
+    /// The page a card opened over the board; the board stays underneath so Back returns to the same spot.
+    var detail: Page?
+    /// A server or stack the board should scroll to.
+    var boardTarget: String?
     var actionError: String?
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }

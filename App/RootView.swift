@@ -7,7 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
     case calendar = "Calendar"
     case libraryHealth = "Missing & Health"
     case containers = "Containers"
-    case plex = "Plex"
+    case plex = "Streams"
     case indexers = "Indexers"
     case requests = "Requests"
     case history = "Watch History"
@@ -30,16 +30,40 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
+extension Page {
+    /// Where a card on the board leads.
+    init?(kind: AppKind?) {
+        switch kind {
+        case .radarr, .sonarr: self = .downloads
+        case .prowlarr: self = .indexers
+        case .komodo, .portainer, .docker: self = .containers
+        case .plex: self = .plex
+        case .seerr: self = .requests
+        case .tautulli: self = .history
+        case .glances: self = .system
+        case nil: return nil
+        }
+    }
+}
+
+enum Destination: Hashable {
+    case server(String), stack(String), page(Page)
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var page: Page? = .board
+    @State private var dest: Destination?
+
+    /// The page on screen, or nil when it is the board.
+    private var page: Page? {
+        if let d = model.detail { return d }
+        if case .page(let p)? = dest { return p }
+        return nil
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(Page.allCases, selection: $page) { page in
-                Label(page.rawValue, systemImage: page.symbol)
-                    .tag(page)
-            }
+            sidebar
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
             Group {
@@ -54,24 +78,22 @@ struct RootView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(model.snapshot.unreachableHosts, id: \.self) { HostBanner(host: $0) }
-                        switch page ?? .board {
-                        case .board: BoardView()
-                        case .downloads: DownloadsView()
-                        case .calendar: CalendarView()
-                        case .libraryHealth: LibraryHealthView()
-                        case .containers: KomodoView()
-                        case .plex: PlexView()
-                        case .indexers: ProwlarrView()
-                        case .requests: RequestsView()
-                        case .history: TautulliView()
-                        case .system: GlancesView()
+                        ZStack {
+                            // Always alive, so its scroll position survives a visit to a page.
+                            BoardView().opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
+                            if let page { pageView(page) }
                         }
                     }
                 }
             }
             .navigationTitle((page ?? .board).rawValue)
             .toolbar {
-                Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
+                if model.detail != nil {
+                    ToolbarItem(placement: .navigation) {
+                        Button("Board", systemImage: "chevron.backward") { model.detail = nil }
+                    }
+                }
+                ToolbarItem { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } } }
             }
         }
         .frame(minWidth: 760, minHeight: 440)
@@ -88,5 +110,50 @@ struct RootView: View {
         }
         .onAppear { model.windowOpen = true }
         .onDisappear { model.windowOpen = false }
+    }
+
+    private var sidebar: some View {
+            List(selection: $dest) {
+                if let board = model.snapshot.board {
+                    Section("Servers") {
+                        ForEach(board.sections) { server in
+                            Label(server.name, systemImage: server.online ? "server.rack" : "exclamationmark.triangle.fill")
+                                .tag(Destination.server(server.id))
+                            ForEach(server.stacks) { stack in
+                                Label(stack.name, systemImage: "square.stack.3d.up")
+                                    .padding(.leading, 14)
+                                    .tag(Destination.stack(stack.id))
+                            }
+                        }
+                    }
+                }
+                Section("Apps") {
+                    ForEach(Page.allCases.filter { $0 != .board }) { page in
+                        Label(page.rawValue, systemImage: page.symbol).tag(Destination.page(page))
+                    }
+                }
+            }
+            .onChange(of: dest) { _, new in
+                model.detail = nil
+                switch new {
+                case .server(let id), .stack(let id): model.boardTarget = id
+                default: break
+                }
+            }
+    }
+
+    @ViewBuilder private func pageView(_ page: Page) -> some View {
+        switch page {
+                        case .board: BoardView()
+                        case .downloads: DownloadsView()
+                        case .calendar: CalendarView()
+                        case .libraryHealth: LibraryHealthView()
+                        case .containers: KomodoView()
+                        case .plex: PlexView()
+                        case .indexers: ProwlarrView()
+                        case .requests: RequestsView()
+                        case .history: TautulliView()
+                        case .system: GlancesView()
+        }
     }
 }

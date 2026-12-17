@@ -6,11 +6,12 @@ struct BoardView: View {
     @State private var filter = BoardFilter.all
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             if let board = model.snapshot.board {
                 let shown = board.filtered(model.boardPrefs, filter)
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    ForEach(shown.sections) { ServerSectionView(section: $0) }
+                    ForEach(shown.sections) { ServerSectionView(section: $0).id($0.id) }
                     if shown.sections.isEmpty {
                         ContentUnavailableView(filter == .problems ? "All is well" : "Nothing here", systemImage: filter == .problems ? "checkmark.circle" : "eye.slash")
                     }
@@ -26,6 +27,12 @@ struct BoardView: View {
                 }
                 .padding(.top, 60)
             }
+        }
+        .onChange(of: model.boardTarget) { _, target in
+            guard let target else { return }
+            withAnimation { proxy.scrollTo(target, anchor: .top) }
+            model.boardTarget = nil
+        }
         }
         .toolbar {
             Picker("Show", selection: $filter) {
@@ -61,7 +68,7 @@ struct ServerSectionView: View {
             if section.stacks.isEmpty {
                 Text("No containers").foregroundStyle(.secondary)
             }
-            if !collapsed { ForEach(section.stacks) { StackRowView(stack: $0) } }
+            if !collapsed { ForEach(section.stacks) { StackRowView(stack: $0).id($0.id) } }
         }
     }
 }

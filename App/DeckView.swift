@@ -29,6 +29,8 @@ struct DeckTile: View {
             }
             CardFace(tile: tile, card: card, dots: cards.count > 1 ? (cards, index) : nil)
                 .id(card.id)
+                .onTapGesture { if let page = Page(kind: tile.kind) { model.detail = page } }
+                .accessibilityAddTraits(.isButton)
                 .transition(.push(from: forward ? .trailing : .leading))
                 .clipShape(shape)
                 .glassEffect(.regular.tint(card.status.color.opacity(0.14)), in: shape)
