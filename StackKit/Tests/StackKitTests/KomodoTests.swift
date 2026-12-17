@@ -8,6 +8,7 @@ struct KomodoTests {
         let t = FakeTransport()
         t.on("ListStacks", fixture: "komodo-stacks.json")
         t.on("ListAllDockerContainers", fixture: "komodo-containers.json")
+        t.on("ListServers", json: "[]")
         t.on("/execute", json: "{}")
         return t
     }()

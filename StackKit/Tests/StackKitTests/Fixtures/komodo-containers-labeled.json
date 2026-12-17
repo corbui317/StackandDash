@@ -1,0 +1,6 @@
+[{"server_id":"srv1","name":"plex","image":"lscr.io/linuxserver/plex:latest","state":"running","status":"Up 3 days","labels":{"com.docker.compose.project":"plex-automation"},"ports":[{"PrivatePort":32400,"PublicPort":32400}]},
+ {"server_id":"srv1","name":"radarr","image":"lscr.io/linuxserver/radarr:latest","state":"running","status":"Up 3 days","labels":{"com.docker.compose.project":"plex-automation"},"ports":[{"private_port":7878,"public_port":7878}]},
+ {"server_id":"srv1","name":"radarr-4k","image":"lscr.io/linuxserver/radarr:latest","state":"exited","status":"Exited (0) 1 hour ago","labels":{"com.docker.compose.project":"plex-automation"}},
+ {"server_id":"srv1","name":"watchtower","image":"containrrr/watchtower","state":"running","status":"Up 9 days"},
+ {"server_id":"srv2","name":"jellyfin","image":"jellyfin/jellyfin:10","state":"running","status":"Up 2 days","labels":{"com.docker.compose.project":"media"}},
+ {"server_id":"srv2","name":"paperless","image":"ghcr.io/paperless-ngx/paperless-ngx","state":"exited","status":"Exited (1) 5 minutes ago","labels":{"com.docker.compose.project":"docs"}}]

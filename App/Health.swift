@@ -102,3 +102,23 @@ struct StatusDot: View {
         }
     }
 }
+
+extension Health {
+    var color: Color {
+        switch self {
+        case .green: .green
+        case .yellow: .yellow
+        case .red: .red
+        }
+    }
+}
+
+extension Snapshot {
+    var healthSummary: String {
+        let down = instances.filter(\.isDown).count
+        if down > 0 { return down == 1 ? "1 service is down" : "\(down) services are down" }
+        let attention = instances.filter { $0.status != .ok }.count
+        if attention > 0 { return attention == 1 ? "1 service needs attention" : "\(attention) services need attention" }
+        return "All services are OK"
+    }
+}

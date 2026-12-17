@@ -1,0 +1,3 @@
+[{"id":"srv1","name":"notflix-server","info":{"address":"https://periphery:8120","state":"Ok"}},
+ {"id":"srv2","name":"media-box","info":{"address":"https://10.0.0.6:8120","state":"Ok"}},
+ {"id":"srv3","name":"old-pi","info":{"address":"https://10.0.0.7:8120","state":"NotOk"}}]

@@ -29,7 +29,16 @@ extension Engine {
 }
 
 enum Detector {
-    struct Port: Decodable { var PrivatePort: Int?; var PublicPort: Int? }
+    struct Port: Decodable {
+        var PrivatePort: Int?
+        var PublicPort: Int?
+        private enum Keys: String, CodingKey { case PrivatePort, PublicPort, private_port, public_port }
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            PrivatePort = try c.decodeIfPresent(Int.self, forKey: .PrivatePort) ?? c.decodeIfPresent(Int.self, forKey: .private_port)
+            PublicPort = try c.decodeIfPresent(Int.self, forKey: .PublicPort) ?? c.decodeIfPresent(Int.self, forKey: .public_port)
+        }
+    }
     /// `host` is nil when we can't tell which machine the container runs on; such containers are skipped.
     struct Found { var name: String; var image: String; var ports: [Port]; var host: String? }
     struct DockerContainer: Decodable { var Image: String; var Names: [String]?; var Ports: [Port]? }
