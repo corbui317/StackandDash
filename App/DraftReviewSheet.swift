@@ -63,7 +63,7 @@ struct DraftReviewSheet: View {
 
 /// Two-part secrets (key + secret, username + password) are stored as one Keychain item, one part per line.
 func part(_ secret: Binding<String>, _ index: Int) -> Binding<String> {
-    func parts() -> [String] {
+    @Sendable func parts() -> [String] {
         let p = secret.wrappedValue.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         return p.count == 2 ? p : [p.first ?? "", ""]
     }

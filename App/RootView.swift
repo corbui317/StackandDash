@@ -38,6 +38,7 @@ struct RootView: View {
         NavigationSplitView {
             List(Page.allCases, selection: $page) { page in
                 Label(page.rawValue, systemImage: page.symbol)
+                    .tag(page)
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {

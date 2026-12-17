@@ -22,8 +22,7 @@ final class AppModel {
     private let engine: Engine
 
     init() {
-        let group = Bundle.main.object(forInfoDictionaryKey: "KeychainGroup") as? String
-        secrets = KeychainStore(accessGroup: group.flatMap { $0.hasPrefix("com.") ? nil : $0 })
+        secrets = KeychainStore(accessGroup: SharedStore.teamScoped(Bundle.main.object(forInfoDictionaryKey: "KeychainGroup") as? String))
         let saved = store.loadSnapshot()
         snapshot = saved
         engine = Engine(transport: URLSessionTransport(), snapshot: saved)

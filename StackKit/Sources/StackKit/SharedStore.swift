@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 
 /// Non-secret state shared by the app and its widgets: instance settings and the latest snapshot.
 public struct SharedStore: Sendable {
@@ -6,11 +9,31 @@ public struct SharedStore: Sendable {
 
     public init(directory: URL) { self.directory = directory }
 
+    #if canImport(Security)
+    /// The team that actually signed this running code, nil for unsigned and ad-hoc builds.
+    /// The build settings can name a team even when the binary isn't signed with it, so the signature is what counts.
+    static var signingTeam: String? {
+        var code: SecCode?
+        var staticCode: SecStaticCode?
+        var info: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+        else { return nil }
+        return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    /// `id` (an App Group or Keychain group from Info.plist) if it belongs to the team that signed this build, else nil.
+    public static func teamScoped(_ id: String?) -> String? {
+        guard let id, let team = signingTeam, id.hasPrefix(team + ".") else { return nil }
+        return id
+    }
+    #endif
+
     #if canImport(Darwin)
     public static func standard() -> SharedStore {
         let fm = FileManager.default
-        if let group = Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String,
-           !group.hasPrefix("com."), // unsigned/ad-hoc builds have no team prefix
+        if let group = teamScoped(Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String),
            let url = fm.containerURL(forSecurityApplicationGroupIdentifier: group) {
             return SharedStore(directory: url)
         }
