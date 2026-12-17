@@ -5,6 +5,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: Instance?
     @State private var deleting: Instance?
+    @State private var picking = false
+    @State private var review: DraftReview?
 
     var body: some View {
         @Bindable var model = model
@@ -38,11 +40,24 @@ struct SettingsView: View {
                     }
                 }
                 .fixedSize()
+                Button("Import from Homepage…") { picking = true }
                 Spacer()
             }
             .padding(12)
         }
         .frame(width: 540, height: 400)
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.yaml]) { picked in
+            do {
+                let url = try picked.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let result = try HomepageImport.parse(String(contentsOf: url, encoding: .utf8))
+                review = DraftReview(drafts: result.drafts, skipped: result.skipped)
+            } catch {
+                model.errorMessage = "Could not import that file: \(error.localizedDescription)"
+            }
+        }
+        .sheet(item: $review) { DraftReviewSheet(review: $0) }
         .sheet(item: $editing) { InstanceEditor(instance: $0) }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "this service")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -91,31 +106,16 @@ struct InstanceEditor: View {
         return out
     }
 
-    /// Komodo needs a key and a secret; both are stored as one Keychain item, one per line.
-    private func part(_ index: Int) -> Binding<String> {
-        func parts() -> [String] {
-            let p = secret.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-            return p.count == 2 ? p : [p.first ?? "", ""]
-        }
-        return Binding {
-            parts()[index]
-        } set: {
-            var p = parts()
-            p[index] = $0.replacingOccurrences(of: "\n", with: "")
-            secret = p.joined(separator: "\n")
-        }
-    }
-
     var body: some View {
         Form {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
             if instance.kind == .glances {
-                TextField("Username (optional)", text: part(0))
-                SecureField("Password (optional)", text: part(1))
+                TextField("Username (optional)", text: part($secret, 0))
+                SecureField("Password (optional)", text: part($secret, 1))
             } else if instance.kind == .komodo {
-                SecureField("API key", text: part(0))
-                SecureField("API secret", text: part(1))
+                SecureField("API key", text: part($secret, 0))
+                SecureField("API secret", text: part($secret, 1))
             } else {
                 SecureField(instance.kind == .plex ? "Plex token" : "API key", text: $secret)
             }

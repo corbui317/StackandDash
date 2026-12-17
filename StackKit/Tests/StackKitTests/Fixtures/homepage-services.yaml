@@ -1,0 +1,34 @@
+- Media:
+    - Movies:
+        icon: radarr.png
+        href: http://nas.local:7878
+        widget:
+          type: radarr
+          url: http://192.168.1.10:7878
+          key: scrubbed-radarr
+    - Requests:
+        widget:
+          type: overseerr
+          url: http://192.168.1.10:5055
+          key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
+    - Books:
+        widget:
+          type: audiobookshelf
+          url: http://192.168.1.10:13378
+          key: scrubbed
+- Infra:
+    - Nested:
+        - Komodo:
+            widget:
+              type: komodo
+              url: http://192.168.1.10:9120
+              key: scrubbed-key
+              secret: scrubbed-secret
+    - Server:
+        widgets:
+          - type: glances
+            url: http://192.168.1.10:61208
+            username: me
+            password: scrubbed-pw
+    - Router:
+        href: http://192.168.1.1
