@@ -72,6 +72,10 @@ public struct Board: Equatable, Sendable {
         public var figures: [Figure]
     }
 
+    /// Every stack with the server it runs on, in board order. What a widget lets the user pick from.
+    public var stacks: [(server: String, stack: StackRow)] { sections.flatMap { s in s.stacks.map { (s.name, $0) } } }
+    public func stack(id: String) -> StackRow? { stacks.first { $0.stack.id == id }?.stack }
+
     static let ungrouped = "Ungrouped"
     static let otherID = "other"
 }

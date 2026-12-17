@@ -1,3 +1,4 @@
+import AppIntents
 import StackKit
 import SwiftUI
 import WidgetKit
@@ -9,6 +10,7 @@ struct StacknDashWidgets: WidgetBundle {
         StreamsWidget()
         QueueWidget()
         SystemLoadWidget()
+        StackWidget()
     }
 }
 
@@ -64,6 +66,8 @@ struct ListWidgetView: View {
                     }
                 }
                 .font(.caption)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(.white.opacity(0.10), in: .capsule)
             }
             Spacer(minLength: 0)
             if snapshot.date != .distantPast {
@@ -71,8 +75,14 @@ struct ListWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(.background, for: .widget)
+        .containerBackground(for: .widget) { glassBackground }
     }
+}
+
+/// The widgets' shared look: a soft tinted wash the system's glass sits on.
+var glassBackground: some View {
+    LinearGradient(colors: [.blue.opacity(0.18), .purple.opacity(0.12), .teal.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        .background(.thinMaterial)
 }
 
 private let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
@@ -136,5 +146,95 @@ struct SystemLoadWidget: Widget {
         .configurationDisplayName("System load")
         .description("CPU and memory from Glances.")
         .supportedFamilies(families)
+    }
+}
+
+
+// MARK: Stack widget
+
+struct StackEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Stack"
+    static let defaultQuery = StackQuery()
+    var id: String
+    var name: String
+    var server: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(server)") }
+}
+
+/// Lists the stacks in the shared snapshot. Never talks to a server.
+struct StackQuery: EntityQuery {
+    private func all() -> [StackEntity] {
+        (SharedStore.standard().loadSnapshot().board?.stacks ?? []).map { StackEntity(id: $0.stack.id, name: $0.stack.name, server: $0.server) }
+    }
+    func entities(for identifiers: [String]) async throws -> [StackEntity] { all().filter { identifiers.contains($0.id) } }
+    func suggestedEntities() async throws -> [StackEntity] { all() }
+    func defaultResult() async -> StackEntity? { all().first }
+}
+
+struct ChooseStack: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Stack"
+    static let description = IntentDescription("The stack to show.")
+    @Parameter(title: "Stack") var stack: StackEntity?
+}
+
+struct StackEntry: TimelineEntry {
+    var date: Date
+    var snapshot: Snapshot
+    var stackID: String?
+}
+
+struct StackProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> StackEntry { StackEntry(date: .now, snapshot: Snapshot(), stackID: nil) }
+    func snapshot(for configuration: ChooseStack, in context: Context) async -> StackEntry { entry(configuration) }
+    func timeline(for configuration: ChooseStack, in context: Context) async -> Timeline<StackEntry> {
+        Timeline(entries: [entry(configuration)], policy: .after(.now + 15 * 60))
+    }
+    private func entry(_ c: ChooseStack) -> StackEntry {
+        StackEntry(date: .now, snapshot: SharedStore.standard().loadSnapshot(), stackID: c.stack?.id)
+    }
+}
+
+struct StackWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: StackEntry
+
+    var body: some View {
+        let stack = entry.stackID.flatMap { entry.snapshot.board?.stack(id: $0) }
+        VStack(alignment: .leading, spacing: 6) {
+            if let stack {
+                HStack {
+                    Label(stack.name, systemImage: "square.stack.3d.up").font(.caption.weight(.semibold))
+                    Spacer()
+                    Text("\(stack.running)/\(stack.total)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(stack.running == stack.total ? Color.secondary : Color.orange)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 6)], spacing: 6) {
+                    ForEach(stack.tiles.prefix(family == .systemSmall ? 4 : family == .systemMedium ? 6 : 16)) { tile in
+                        HStack(spacing: 5) {
+                            Circle().fill(tile.isRunning ? Color.green : Color.red).frame(width: 7, height: 7)
+                            Text(tile.name).lineLimit(1).font(.caption2)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(.white.opacity(0.10), in: .capsule)
+                    }
+                }
+            } else {
+                Text(entry.snapshot.instances.isEmpty ? "Open StacknDash to set up" : "Edit the widget to choose a stack").font(.caption)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .containerBackground(for: .widget) { glassBackground }
+    }
+}
+
+struct StackWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "stack", intent: ChooseStack.self, provider: StackProvider()) { StackWidgetView(entry: $0) }
+            .configurationDisplayName("Stack")
+            .description("The containers of one stack, with a dot for each that is up or down.")
+            .supportedFamilies(families)
     }
 }
