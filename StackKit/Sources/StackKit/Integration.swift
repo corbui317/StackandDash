@@ -19,6 +19,7 @@ func integration(_ kind: AppKind) -> any Integration {
     case .komodo: Komodo()
     case .plex: Plex()
     case .seerr: Seerr()
+    case .glances: Glances()
     case .prowlarr: Prowlarr()
     case .tautulli: Tautulli()
     }

@@ -97,7 +97,10 @@ struct InstanceEditor: View {
         Form {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
-            if instance.kind == .komodo {
+            if instance.kind == .glances {
+                TextField("Username (optional)", text: part(0))
+                SecureField("Password (optional)", text: part(1))
+            } else if instance.kind == .komodo {
                 SecureField("API key", text: part(0))
                 SecureField("API secret", text: part(1))
             } else {

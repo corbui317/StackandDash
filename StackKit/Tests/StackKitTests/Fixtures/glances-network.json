@@ -1,0 +1,1 @@
+[{"interface_name":"eth0","bytes_recv_rate_per_sec":2048.0,"bytes_sent_rate_per_sec":512.0},{"interface_name":"lo","bytes_recv_rate_per_sec":999.0,"bytes_sent_rate_per_sec":999.0}]

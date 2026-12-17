@@ -10,6 +10,7 @@ enum Page: String, CaseIterable, Identifiable {
     case indexers = "Indexers"
     case requests = "Requests"
     case history = "Watch History"
+    case system = "System"
 
     var id: String { rawValue }
     var symbol: String {
@@ -22,6 +23,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .indexers: "magnifyingglass"
         case .requests: "tray.and.arrow.down"
         case .history: "clock.arrow.circlepath"
+        case .system: "gauge.with.dots.needle.50percent"
         }
     }
 }
@@ -58,6 +60,7 @@ struct RootView: View {
                         case .indexers: ProwlarrView()
                         case .requests: RequestsView()
                         case .history: TautulliView()
+                        case .system: GlancesView()
                         }
                     }
                 }
