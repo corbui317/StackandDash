@@ -46,7 +46,10 @@ struct DeckTile: View {
             }
         }
         .onHover { inside in
-            if inside { flipper.start { [self] step in flip(step) } } else { flipper.stop() }
+            // A single instance has nothing to flip, so the wheel must keep scrolling the board.
+            if inside, cards.count > 1 {
+                flipper.start(canFlip: { [self] step in cards.indices.contains(index + step) }, flip: { [self] step in flip(step) })
+            } else { flipper.stop() }
         }
         .onDisappear { flipper.stop() }
         .accessibilityElement(children: .contain)
@@ -122,12 +125,14 @@ final class ScrollFlipper: @unchecked Sendable {
     private var monitor: Any?
     private var accumulated: CGFloat = 0
     private var fired = false
+    private var horizontal = false
     private var lastTick = Date.distantPast
 
-    func start(_ flip: @escaping @MainActor (Int) -> Void) {
+    /// `canFlip` says whether a step stays inside the deck; events that couldn't flip anything go to the board.
+    func start(canFlip: @escaping @MainActor (Int) -> Bool, flip: @escaping @MainActor (Int) -> Void) {
         stop()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [self] event in
-            let (consume, step) = decide(event)
+            let (consume, step) = decide(event, canFlip: { step in MainActor.assumeIsolated { canFlip(step) } })
             if let step { MainActor.assumeIsolated { flip(step) } }
             return consume ? nil : event
         }
@@ -136,27 +141,44 @@ final class ScrollFlipper: @unchecked Sendable {
     func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        accumulated = 0
+        fired = false
+        horizontal = false
     }
 
     /// Whether the board should not see this event, and which way to flip, if at all.
-    private func decide(_ event: NSEvent) -> (consume: Bool, step: Int?) {
+    func decide(_ event: NSEvent, canFlip: (Int) -> Bool) -> (consume: Bool, step: Int?) {
         if event.hasPreciseScrollingDeltas {
             // Trackpad: only sideways swipes flip, so vertical scrolling still moves the board.
-            guard abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) || accumulated != 0 else { return (false, nil) }
-            if event.phase == .began { accumulated = 0; fired = false }
+            if event.momentumPhase != [] {
+                // The coast after a swipe belongs to that swipe: eat it, flip nothing, and forget it at the end.
+                let consume = horizontal
+                if event.momentumPhase == .ended || event.momentumPhase == .cancelled { accumulated = 0; fired = false; horizontal = false }
+                return (consume, nil)
+            }
+            if event.phase == .began {
+                accumulated = 0
+                fired = false
+                horizontal = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+            }
+            guard horizontal else { return (false, nil) }
             accumulated += event.scrollingDeltaX
             var step: Int?
             if !fired && abs(accumulated) > 40 {
-                step = accumulated < 0 ? 1 : -1
+                let wanted = accumulated < 0 ? 1 : -1
+                step = canFlip(wanted) ? wanted : nil
                 fired = true
             }
             if event.phase == .ended || event.phase == .cancelled { accumulated = 0; fired = false }
             return (true, step)
         }
-        // Mouse wheel: one flip per notch, a little throttled.
+        // Mouse wheel: one flip per notch, a little throttled. Past the ends of the deck the wheel scrolls the board.
         let delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.scrollingDeltaX
-        guard delta != 0, Date().timeIntervalSince(lastTick) > 0.12 else { return (true, nil) }
+        guard delta != 0 else { return (false, nil) }
+        let wanted = delta < 0 ? 1 : -1
+        guard canFlip(wanted) else { return (false, nil) }
+        guard Date().timeIntervalSince(lastTick) > 0.12 else { return (true, nil) }
         lastTick = Date()
-        return (true, delta < 0 ? 1 : -1)
+        return (true, wanted)
     }
 }

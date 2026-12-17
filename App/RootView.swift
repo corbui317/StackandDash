@@ -93,6 +93,14 @@ struct RootView: View {
                         Button("Board", systemImage: "chevron.backward") { model.detail = nil }
                     }
                 }
+                if page == nil {
+                    ToolbarItem {
+                        Picker("Show", selection: Binding(get: { model.filter }, set: { model.filter = $0 })) {
+                            ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                }
                 ToolbarItem { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } } }
             }
         }

@@ -31,6 +31,19 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         dismissedSuggestions = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedSuggestions) ?? []
     }
 
+    /// Choices adjusted so the board shows `id` (a server or a stack): folds opened, infrastructure shown, hidden tiles brought back.
+    /// What jumping to it from the sidebar needs, since the sidebar lists everything.
+    public func revealing(_ id: String, in board: Board) -> BoardPrefs {
+        var p = self
+        guard let section = board.sections.first(where: { $0.id == id || $0.stacks.contains { $0.id == id } }) else { return self }
+        p.collapsed.remove(section.id)
+        guard let stack = section.stacks.first(where: { $0.id == id }) else { return p }
+        p.collapsed.remove(stack.id)
+        if board.filtered(p, .all).stack(id: id) == nil { p.showInfrastructure.insert(stack.id) }
+        if board.filtered(p, .all).stack(id: id) == nil { p.hiddenTiles.subtract(stack.tiles.map(\.id)) }
+        return p
+    }
+
     /// Where the remembered card sits in `cards`; the first card if it is gone.
     public func topIndex(of tile: String, in cards: [Board.Card]) -> Int {
         topCard[tile].flatMap { id in cards.firstIndex { $0.id == id } } ?? 0
@@ -56,19 +69,23 @@ extension Board {
         var out = self
         out.sections = sections.compactMap { section in
             var section = section
+            let had = section.stacks
+            // Anything under a machine that is off needs a look, whatever it last reported.
+            if filter == .problems, !section.online { return section }
             section.stacks = section.stacks.compactMap { stack in
                 var stack = stack
                 stack.counted = stack.tiles
                 stack.tiles = stack.tiles.filter { tile in
                     switch filter {
                     case .all: !prefs.hiddenTiles.contains(tile.id) && (!tile.isInfrastructure || prefs.showInfrastructure.contains(stack.id))
-                    case .problems: !tile.isRunning || tile.anyProblem
+                    case .problems: tile.needsLook
                     case .hidden: prefs.hiddenTiles.contains(tile.id)
                     }
                 }
                 return stack.tiles.isEmpty ? nil : stack
             }
-            return section.stacks.isEmpty ? nil : section
+            // A server with nothing on it still belongs on the board.
+            return section.stacks.isEmpty && !(filter == .all && had.isEmpty) ? nil : section
         }
         return out
     }

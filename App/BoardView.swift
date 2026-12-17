@@ -4,19 +4,24 @@ import SwiftUI
 
 struct BoardView: View {
     @Environment(AppModel.self) private var model
-    @State private var filter = BoardFilter.all
     @State private var adding: DraftReview?
 
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
             if let board = model.snapshot.board {
-                let shown = board.filtered(model.boardPrefs, filter)
-                LazyVStack(alignment: .leading, spacing: 28) {
+                let shown = board.filtered(model.boardPrefs, model.filter)
+                // Sections and stacks are direct children of the lazy stack, so a scroll target is always one of its rows.
+                LazyVStack(alignment: .leading, spacing: 14) {
                     if !model.suggestions.isEmpty { SuggestionsView(adding: $adding) }
-                    ForEach(shown.sections) { ServerSectionView(section: $0).id($0.id) }
+                    ForEach(shown.sections) { section in
+                        ServerHeaderView(section: section).id(section.id).padding(.top, 14)
+                        if !model.boardPrefs.collapsed.contains(section.id) {
+                            ForEach(section.stacks) { StackRowView(stack: $0).id($0.id) }
+                        }
+                    }
                     if shown.sections.isEmpty {
-                        ContentUnavailableView(filter == .problems ? "All is well" : "Nothing here", systemImage: filter == .problems ? "checkmark.circle" : "eye.slash")
+                        ContentUnavailableView(model.filter == .problems ? "All is well" : "Nothing here", systemImage: model.filter == .problems ? "checkmark.circle" : "eye.slash")
                     }
                 }
                 .padding(20)
@@ -34,15 +39,14 @@ struct BoardView: View {
         .sheet(item: $adding) { DraftReviewSheet(review: $0) }
         .onChange(of: model.boardTarget) { _, target in
             guard let target else { return }
-            withAnimation { proxy.scrollTo(target, anchor: .top) }
             model.boardTarget = nil
-        }
-        }
-        .toolbar {
-            Picker("Show", selection: $filter) {
-                ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            model.reveal(target)
+            // Let the rows that just opened lay out before scrolling to one.
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                withAnimation { proxy.scrollTo(target, anchor: .top) }
             }
-            .pickerStyle(.segmented)
+        }
         }
         .background {
             LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.10), .teal.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -51,10 +55,9 @@ struct BoardView: View {
     }
 }
 
-struct ServerSectionView: View {
+struct ServerHeaderView: View {
     @Environment(AppModel.self) private var model
     let section: Board.ServerSection
-    private var collapsed: Bool { model.boardPrefs.collapsed.contains(section.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -72,7 +75,6 @@ struct ServerSectionView: View {
             if section.stacks.isEmpty {
                 Text("No containers").foregroundStyle(.secondary)
             }
-            if !collapsed { ForEach(section.stacks) { StackRowView(stack: $0).id($0.id) } }
         }
     }
 }

@@ -12,10 +12,14 @@ struct IconTests {
         #expect(IconName.slug(kind: .docker, image: "", name: "Docker") == "docker")
     }
 
-    @Test func otherContainersUseTheirImageName() {
+    @Test func otherContainersUseTheirImageNameWhenTheSetHasIt() {
         #expect(IconName.slug(kind: nil, image: "ghcr.io/paperless-ngx/paperless-ngx:2.1", name: "docs") == "paperless-ngx")
         #expect(IconName.slug(kind: nil, image: "docker.io/library/Redis@sha256:abc", name: "cache") == "redis")
-        #expect(IconName.slug(kind: nil, image: "", name: "My App!") == "myapp")
+        #expect(IconName.slug(kind: nil, image: "", name: "Ghost") == "ghost")
+    }
+
+    @Test func unknownNamesGetNoIcon() {
+        #expect(IconName.slug(kind: nil, image: "registry.internal.example/acme/secret-tool:1.2", name: "secret-tool") == nil)
         #expect(IconName.slug(kind: nil, image: "", name: "!!") == nil)
     }
 

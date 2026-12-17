@@ -10,6 +10,8 @@ final class AppModel {
     private(set) var boardPrefs = BoardPrefs()
     /// The page a card opened over the board; the board stays underneath so Back returns to the same spot.
     var detail: Page?
+    /// What the board shows; chosen in the toolbar.
+    var filter = BoardFilter.all
     /// A server or stack the board should scroll to.
     var boardTarget: String?
     var actionError: String?
@@ -68,6 +70,14 @@ final class AppModel {
 
     func clearCustomIcon(for tile: String) {
         boardPrefs.customIcons[tile] = nil
+        try? store.saveBoardPrefs(boardPrefs)
+    }
+
+    /// Makes a server or stack from the sidebar show up on the board, whatever was folded or filtered away.
+    func reveal(_ id: String) {
+        guard let board = snapshot.board else { return }
+        filter = .all
+        boardPrefs = boardPrefs.revealing(id, in: board)
         try? store.saveBoardPrefs(boardPrefs)
     }
 

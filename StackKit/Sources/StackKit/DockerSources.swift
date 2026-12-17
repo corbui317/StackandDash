@@ -64,8 +64,15 @@ struct Portainer: Integration {
                 host: address == nil ? instance.baseURL.host : Detector.host(of: address, manager: instance.baseURL.host, sameMachine: []), online: up))
             // A down environment has nothing to ask.
             guard up else { continue }
-            let items = try await client.get([DockerItem].self, "api/endpoints/\(env.Id)/docker/containers/json", query: ["all": "true"])
-            data.containers += items.map { $0.container(serverID: serverID, source: instance.id) }
+            do {
+                let items = try await client.get([DockerItem].self, "api/endpoints/\(env.Id)/docker/containers/json", query: ["all": "true"])
+                data.containers += items.map { $0.container(serverID: serverID, source: instance.id) }
+            } catch let error as CertificateError {
+                throw error
+            } catch {
+                // One environment we can't read must not hide the others; it shows as offline.
+                data.servers[data.servers.count - 1].online = false
+            }
         }
         return IntegrationData(topology: data)
     }

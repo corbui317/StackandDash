@@ -46,7 +46,12 @@ extension Snapshot {
     /// All instances of that one kind are merged, so two Komodo cores show up as one board.
     public var topology: TopologyData? {
         for kind in AppKind.topologySources {
-            let sources = instances.filter { $0.kind == kind }.compactMap { $0.data?.topology }
+            // What a source last said is stale once it is down: its machines are not known to be up.
+            let sources = instances.filter { $0.kind == kind }.compactMap { instance -> TopologyData? in
+                guard var data = instance.data?.topology else { return nil }
+                if instance.isDown { data.servers = data.servers.map { var s = $0; s.online = false; return s } }
+                return data
+            }
             if !sources.isEmpty {
                 return TopologyData(servers: sources.flatMap(\.servers), containers: sources.flatMap(\.containers))
             }

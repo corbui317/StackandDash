@@ -3,6 +3,8 @@ import Foundation
 /// The home screen as data: a section per server, a row per stack, a tile per container. Pure, built from the snapshot.
 public struct Board: Equatable, Sendable {
     public var sections: [ServerSection]
+    /// Names of topology sources (Portainer, Docker) that are down; they have no card of their own.
+    public var downSources: [String] = []
 
     public struct ServerSection: Equatable, Identifiable, Sendable {
         public var id: String
@@ -53,6 +55,8 @@ public struct Board: Equatable, Sendable {
         public var deck: [Card] { cards.count > 1 ? [Card.all(cards)] + cards : cards }
         /// Any instance down, even one that isn't on top.
         public var anyProblem: Bool { cards.contains { $0.isDown } }
+        /// Stopped, or any instance down or unwell. The one test behind both the Problems filter and the menu bar.
+        public var needsLook: Bool { !isRunning || cards.contains { $0.isDown || $0.status != .ok } }
     }
 
     /// The Komodo instance that can restart a container, and what to ask it.
@@ -84,13 +88,18 @@ public struct Board: Equatable, Sendable {
         public var name: String
         public var state: String
         /// "server > stack: name state".
-        public var line: String { "\(server) > \(stack): \(name) \(state)" }
+        public var line: String {
+            server.isEmpty ? "\(name) \(state)" : stack.isEmpty ? "\(server) \(state)" : "\(server) > \(stack): \(name) \(state)"
+        }
     }
 
     /// Stopped containers and apps that are down or unwell, with where they live.
     public var problems: [Problem] {
-        sections.flatMap { section in
-            section.stacks.flatMap { stack in
+        let sources = downSources.map { Problem(id: "source/\($0)", server: "", stack: "", name: $0, state: "is down") }
+        return sources + sections.flatMap { section -> [Problem] in
+            // A machine that may be off says nothing reliable about what runs on it.
+            if !section.online { return [Problem(id: "offline/\(section.id)", server: section.name, stack: "", name: "", state: "is offline")] }
+            return section.stacks.flatMap { stack in
                 stack.tiles.flatMap { tile -> [Problem] in
                     func problem(_ id: String, _ name: String, _ state: String) -> Problem {
                         Problem(id: id, server: section.name, stack: stack.name, name: name, state: state)
@@ -153,7 +162,8 @@ extension Snapshot {
             sections.append(.init(id: Board.otherID, name: "Other", host: nil, online: true,
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
-        return Board(sections: sections)
+        let down = instances.filter { [.portainer, .docker].contains($0.kind) && $0.isDown }.map(\.name)
+        return Board(sections: sections, downSources: down)
     }
 }
 

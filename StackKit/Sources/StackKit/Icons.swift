@@ -5,7 +5,20 @@ import FoundationNetworking
 
 /// Which dashboard-icons file belongs to an app or container.
 public enum IconName {
-    /// The set's names are the lowercase app names. A supported app uses its own; any other container uses its image's name.
+    /// Names known to exist in dashboard-icons. A container that isn't a supported app is looked up only if its name is here,
+    /// so private image names never leave the machine.
+    static let known: Set<String> = [
+        "adguard-home", "audiobookshelf", "authelia", "authentik", "bazarr", "bitwarden", "calibre-web", "changedetection", "cloudflare",
+        "code-server", "dozzle", "duplicati", "emby", "filebrowser", "firefly-iii", "flaresolverr", "freshrss", "ghost", "gitea", "gitlab",
+        "gotify", "grafana", "heimdall", "home-assistant", "homepage", "immich", "influxdb", "jackett", "jellyfin", "joplin", "kavita",
+        "lidarr", "lldap", "mariadb", "mealie", "memcached", "minio", "mongodb", "mosquitto", "mysql", "navidrome", "nextcloud",
+        "nginx", "nginx-proxy-manager", "node-red", "ntfy", "organizr", "paperless-ngx", "pi-hole", "plausible", "portainer", "postgres",
+        "postgresql", "prometheus", "qbittorrent", "readarr", "redis", "sabnzbd", "stirling-pdf", "syncthing", "tailscale", "traefik",
+        "transmission", "unifi", "unmanic", "uptime-kuma", "vaultwarden", "wallabag", "watchtower", "wireguard", "wizarr", "zigbee2mqtt",
+    ]
+
+    /// The icon name for an app or container, or nil when none is known. A supported app uses its own name; any other
+    /// container uses its image's name, but only if the set is known to have it.
     public static func slug(kind: AppKind?, image: String, name: String) -> String? {
         if let kind {
             switch kind {
@@ -14,8 +27,8 @@ public enum IconName {
             }
         }
         let base = image.split(separator: "@")[safe: 0]?.split(separator: "/").last?.split(separator: ":").first.map(String.init) ?? ""
-        let slug = (base.isEmpty ? name : base).lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" }
-        return slug.isEmpty ? nil : slug
+        let slug = (base.isEmpty ? name : base).lowercased()
+        return known.contains(slug) ? slug : nil
     }
 
     static func url(_ slug: String) -> URL? {
