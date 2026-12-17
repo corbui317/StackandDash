@@ -11,7 +11,7 @@ public struct RefreshResult: Sendable {
 }
 
 public actor Engine {
-    private let transport: any Transport
+    let transport: any Transport
     private let now: @Sendable () -> Date
     public private(set) var snapshot: Snapshot
     static let slowAfter: TimeInterval = 3

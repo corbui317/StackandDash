@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var deleting: Instance?
     @State private var picking = false
     @State private var review: DraftReview?
+    @State private var detecting = false
+    @State private var detected: DraftReview?
 
     var body: some View {
         @Bindable var model = model
@@ -40,6 +42,7 @@ struct SettingsView: View {
                     }
                 }
                 .fixedSize()
+                Button("Find Services…") { detecting = true }
                 Button("Import from Homepage…") { picking = true }
                 Spacer()
             }
@@ -58,6 +61,10 @@ struct SettingsView: View {
             }
         }
         .sheet(item: $review) { DraftReviewSheet(review: $0) }
+        // The review opens only after the detect sheet has fully closed; two sheets can't swap in one step.
+        .sheet(isPresented: $detecting, onDismiss: { review = detected; detected = nil }) {
+            DetectSheet { detected = DraftReview(drafts: $0) }
+        }
         .sheet(item: $editing) { InstanceEditor(instance: $0) }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "this service")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

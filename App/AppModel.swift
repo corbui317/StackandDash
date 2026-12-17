@@ -73,6 +73,10 @@ final class AppModel {
         await engine.test(instance, secret: secret)
     }
 
+    func detect(_ source: DetectSource, at url: URL, secret: String, certPin: String?) async -> DetectResult {
+        await engine.detect(source, at: url, secret: secret, certPin: certPin)
+    }
+
     /// Returns false (and sets `errorMessage`) if nothing could be saved.
     @discardableResult
     func save(_ instance: Instance, secret: String) -> Bool {

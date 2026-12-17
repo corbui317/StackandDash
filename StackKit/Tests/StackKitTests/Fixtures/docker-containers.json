@@ -1,0 +1,5 @@
+[{"Image":"lscr.io/linuxserver/radarr:latest","Names":["/radarr"],"Ports":[{"PrivatePort":7878,"PublicPort":17878,"Type":"tcp"}]},
+ {"Image":"ghcr.io/hotio/sonarr@sha256:abc","Names":["/sonarr-anime"],"Ports":[{"PrivatePort":8989,"PublicPort":8990,"Type":"tcp"}]},
+ {"Image":"plexinc/pms-docker","Names":["/plex"],"Ports":[]},
+ {"Image":"kometateam/kometa","Names":["/kometa"],"Ports":[]},
+ {"Image":"postgres:16","Names":["/db"]}]

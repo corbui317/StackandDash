@@ -2,7 +2,7 @@ import Foundation
 import Yams
 
 /// An instance found by import or auto-detect, waiting for the user to review and save it.
-public struct DraftInstance: Identifiable, Sendable {
+public struct DraftInstance: Identifiable, Equatable, Sendable {
     public var instance: Instance
     public var secret: String
     public var id: UUID { instance.id }
