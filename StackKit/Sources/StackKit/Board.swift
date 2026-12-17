@@ -76,6 +76,37 @@ public struct Board: Equatable, Sendable {
     public var stacks: [(server: String, stack: StackRow)] { sections.flatMap { s in s.stacks.map { (s.name, $0) } } }
     public func stack(id: String) -> StackRow? { stacks.first { $0.stack.id == id }?.stack }
 
+    /// One thing that needs a look.
+    public struct Problem: Equatable, Identifiable, Sendable {
+        public var id: String
+        public var server: String
+        public var stack: String
+        public var name: String
+        public var state: String
+        /// "server > stack: name state".
+        public var line: String { "\(server) > \(stack): \(name) \(state)" }
+    }
+
+    /// Stopped containers and apps that are down or unwell, with where they live.
+    public var problems: [Problem] {
+        sections.flatMap { section in
+            section.stacks.flatMap { stack in
+                stack.tiles.flatMap { tile -> [Problem] in
+                    func problem(_ id: String, _ name: String, _ state: String) -> Problem {
+                        Problem(id: id, server: section.name, stack: stack.name, name: name, state: state)
+                    }
+                    if tile.isApp {
+                        return tile.cards.compactMap { card in
+                            card.isDown ? problem("\(tile.id)/\(card.id)", card.name, "is down")
+                                : card.status != .ok ? problem("\(tile.id)/\(card.id)", card.name, "needs attention") : nil
+                        }
+                    }
+                    return tile.isRunning ? [] : [problem(tile.id, tile.name, "is stopped")]
+                }
+            }
+        }
+    }
+
     static let ungrouped = "Ungrouped"
     static let otherID = "other"
 }
