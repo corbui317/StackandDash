@@ -12,6 +12,7 @@ final class AppModel {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
     private var polling: Task<Void, Never>?
+    private var lastPoll: Date?
     private var widgetReload: (date: Date, health: Health)?
 
     private let store = SharedStore.standard()
@@ -32,9 +33,13 @@ final class AppModel {
     func startPolling() {
         polling?.cancel()
         let interval: Duration = windowOpen ? .seconds(10) : .seconds(60)
+        // A restarted loop waits out the rest of the interval: two checks back to back would call a service down at once.
+        let wait = lastPoll.map { max(0, Double(interval.components.seconds) + $0.timeIntervalSinceNow) } ?? 0
         polling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
             while !Task.isCancelled {
                 // The refresh itself is not tied to the loop, so restarting the loop never records a cancelled check as a failure.
+                self?.lastPoll = Date()
                 await Task { await self?.refresh() }.value
                 try? await Task.sleep(for: interval)
             }
