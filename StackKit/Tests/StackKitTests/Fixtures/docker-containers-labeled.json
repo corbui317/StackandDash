@@ -1,0 +1,4 @@
+[{"Id":"a1","Image":"lscr.io/linuxserver/plex:latest","Names":["/plex"],"State":"running","Status":"Up 3 days","Labels":{"com.docker.compose.project":"media"},"Ports":[{"PrivatePort":32400,"PublicPort":32400,"Type":"tcp"}]},
+ {"Id":"a2","Image":"lscr.io/linuxserver/sonarr:latest","Names":["/sonarr"],"State":"exited","Status":"Exited (0) 2 hours ago","Labels":{"com.docker.compose.project":"media"},"Ports":[]},
+ {"Id":"a3","Image":"nginx:alpine","Names":["/web"],"State":"running","Status":"Up 1 day","Labels":{},"Ports":[]},
+ {"Id":"a4","Image":"postgres:16","Names":["/db"],"State":"running","Status":"Up 1 day","Ports":[]}]

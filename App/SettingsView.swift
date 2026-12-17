@@ -128,8 +128,8 @@ struct InstanceEditor: View {
             } else if instance.kind == .komodo {
                 SecureField("API key", text: part($secret, 0))
                 SecureField("API secret", text: part($secret, 1))
-            } else {
-                SecureField(instance.kind == .plex ? "Plex token" : "API key", text: $secret)
+            } else if instance.kind != .docker {
+                SecureField(instance.kind == .plex ? "Plex token" : instance.kind == .portainer ? "Access token" : "API key", text: $secret)
             }
             Toggle("Read-only", isOn: $instance.readOnly)
             if instance.certPin != nil {

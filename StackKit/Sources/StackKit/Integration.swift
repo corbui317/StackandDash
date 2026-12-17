@@ -20,6 +20,8 @@ func integration(_ kind: AppKind) -> any Integration {
     case .plex: Plex()
     case .seerr: Seerr()
     case .glances: Glances()
+    case .portainer: Portainer()
+    case .docker: DockerEngine()
     case .prowlarr: Prowlarr()
     case .tautulli: Tautulli()
     }

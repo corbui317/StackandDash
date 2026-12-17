@@ -1,9 +1,9 @@
 import Foundation
 
 public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case radarr, sonarr, prowlarr, komodo, plex, seerr, tautulli, glances
+    case radarr, sonarr, prowlarr, komodo, plex, seerr, tautulli, glances, portainer, docker
     public var id: String { rawValue }
-    public var displayName: String { rawValue.capitalized }
+    public var displayName: String { self == .docker ? "Docker Engine" : rawValue.capitalized }
 }
 
 /// Non-secret settings for one service instance. Secrets live in a `SecretStore`, keyed by `id`.

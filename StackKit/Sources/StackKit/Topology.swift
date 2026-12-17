@@ -57,5 +57,5 @@ extension Snapshot {
 
 extension AppKind {
     /// In order of preference.
-    static let topologySources: [AppKind] = [.komodo]
+    static let topologySources: [AppKind] = [.komodo, .portainer, .docker]
 }
