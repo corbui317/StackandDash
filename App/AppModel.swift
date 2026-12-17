@@ -46,6 +46,11 @@ final class AppModel {
         startPolling()
     }
 
+    /// Supported apps seen on a server that aren't set up yet. Never added without the user's say.
+    var suggestions: [Suggestion] { snapshot.suggestions(dismissed: boardPrefs.dismissedSuggestions) }
+
+    func dismiss(_ suggestion: Suggestion) { toggle(\.dismissedSuggestions, suggestion.id) }
+
     func toggle(_ set: WritableKeyPath<BoardPrefs, Set<String>>, _ id: String) {
         if boardPrefs[keyPath: set].remove(id) == nil { boardPrefs[keyPath: set].insert(id) }
         try? store.saveBoardPrefs(boardPrefs)

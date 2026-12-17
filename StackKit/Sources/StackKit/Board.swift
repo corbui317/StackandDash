@@ -82,19 +82,7 @@ extension Snapshot {
             servers.append((c.serverID, c.serverID.split(separator: "/").last.map(String.init) ?? c.serverID, nil, true))
         }
 
-        // Attach each instance to its container; what doesn't attach goes to "Other".
-        var claimed: [String: [Board.Card]] = [:]
-        var unattached: [InstanceSnapshot] = []
-        for instance in apps {
-            let host = instance.host.lowercased()
-            let here = (topology?.containers ?? []).filter { c in
-                claimed[c.id] == nil && servers.first { $0.0 == c.serverID }?.2?.lowercased() == host
-                    && Detector.match(image: c.image)?.kind == instance.kind
-            }
-            let exact = here.first { c in c.ports.contains { $0.publicPort == instance.port || ($0.publicPort == nil && $0.privatePort == instance.port) } }
-            let guess = here.first { c in c.ports.isEmpty && Detector.match(image: c.image)?.port == instance.port }
-            if let c = exact ?? guess { claimed[c.id] = [Board.Card(instance)] } else { unattached.append(instance) }
-        }
+        let (claimed, unattached) = Self.link(apps, in: topology, hostOf: { id in servers.first { $0.0 == id }?.2 })
 
         var sections = servers.map { id, name, host, online in
             let byStack = Dictionary(grouping: (topology?.containers ?? []).filter { $0.serverID == id }, by: { $0.stack ?? Board.ungrouped })
@@ -116,6 +104,25 @@ extension Snapshot {
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
         return Board(sections: sections)
+    }
+}
+
+extension Snapshot {
+    /// Attach each instance to the container it runs in; what doesn't attach is returned apart.
+    static func link(_ apps: [InstanceSnapshot], in topology: TopologyData?, hostOf: (String) -> String?) -> (claimed: [String: [Board.Card]], unattached: [InstanceSnapshot]) {
+        var claimed: [String: [Board.Card]] = [:]
+        var unattached: [InstanceSnapshot] = []
+        for instance in apps {
+            let host = instance.host.lowercased()
+            let here = (topology?.containers ?? []).filter { c in
+                claimed[c.id] == nil && hostOf(c.serverID)?.lowercased() == host
+                    && Detector.match(image: c.image)?.kind == instance.kind
+            }
+            let exact = here.first { c in c.ports.contains { $0.publicPort == instance.port || ($0.publicPort == nil && $0.privatePort == instance.port) } }
+            let guess = here.first { c in c.ports.isEmpty && Detector.match(image: c.image)?.port == instance.port }
+            if let c = exact ?? guess { claimed[c.id] = [Board.Card(instance)] } else { unattached.append(instance) }
+        }
+        return (claimed, unattached)
     }
 }
 

@@ -4,6 +4,7 @@ import SwiftUI
 struct BoardView: View {
     @Environment(AppModel.self) private var model
     @State private var filter = BoardFilter.all
+    @State private var adding: DraftReview?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -11,6 +12,7 @@ struct BoardView: View {
             if let board = model.snapshot.board {
                 let shown = board.filtered(model.boardPrefs, filter)
                 LazyVStack(alignment: .leading, spacing: 28) {
+                    if !model.suggestions.isEmpty { SuggestionsView(adding: $adding) }
                     ForEach(shown.sections) { ServerSectionView(section: $0).id($0.id) }
                     if shown.sections.isEmpty {
                         ContentUnavailableView(filter == .problems ? "All is well" : "Nothing here", systemImage: filter == .problems ? "checkmark.circle" : "eye.slash")
@@ -28,6 +30,7 @@ struct BoardView: View {
                 .padding(.top, 60)
             }
         }
+        .sheet(item: $adding) { DraftReviewSheet(review: $0) }
         .onChange(of: model.boardTarget) { _, target in
             guard let target else { return }
             withAnimation { proxy.scrollTo(target, anchor: .top) }
@@ -160,5 +163,29 @@ struct BasicTile: View {
         .opacity(tile.isRunning ? 1 : 0.75)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(tile.name), \(tile.isRunning ? "running" : "stopped")")
+    }
+}
+
+/// Apps found on a server that StacknDash isn't watching yet.
+struct SuggestionsView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var adding: DraftReview?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Found on your servers", systemImage: "sparkle.magnifyingglass").font(.headline)
+            ForEach(model.suggestions) { suggestion in
+                HStack {
+                    Text("\(suggestion.draft.instance.name) on \(suggestion.server)")
+                    Text(suggestion.draft.instance.kind.displayName).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Add") { adding = DraftReview(drafts: [suggestion.draft]) }
+                    Button("Dismiss") { model.dismiss(suggestion) }
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular.tint(.blue.opacity(0.08)), in: .rect(cornerRadius: 18))
     }
 }

@@ -10,6 +10,8 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     public var showInfrastructure: Set<String> = []
     /// Server sections and stacks folded shut.
     public var collapsed: Set<String> = []
+    /// Suggestions the user turned down.
+    public var dismissedSuggestions: Set<String> = []
 
     public init() {}
 
@@ -20,6 +22,7 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         hiddenTiles = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenTiles) ?? []
         showInfrastructure = try c.decodeIfPresent(Set<String>.self, forKey: .showInfrastructure) ?? []
         collapsed = try c.decodeIfPresent(Set<String>.self, forKey: .collapsed) ?? []
+        dismissedSuggestions = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedSuggestions) ?? []
     }
 
     /// Where the remembered card sits in `cards`; the first card if it is gone.
