@@ -26,7 +26,10 @@ final class Detection {
         error = nil
         Task {
             switch await model.detect(source, at: url, secret: secret, certPin: pin) {
-            case .found(let drafts): found(drafts)
+            case .found(let drafts):
+                // The closure holds the view that holds this object; let both go.
+                self.found = nil
+                found(drafts)
             case .untrustedCertificate(let fingerprint): untrusted = fingerprint
             case .failure(let message): error = message
             }

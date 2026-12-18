@@ -64,6 +64,8 @@ final class AppModel {
 
     /// Finishing always records; skipping never overwrites an earlier result.
     func endSetup(_ state: SetupState) {
+        // Otherwise reopening the app from the Dock in this same session could bring the wizard back.
+        launchesIntoSetup = false
         guard state == .finished || boardPrefs.setup == nil else { return }
         boardPrefs.setup = state
         if state == .finished {
