@@ -26,18 +26,7 @@ struct DraftReviewSheet: View {
                         set: { if $0 { excluded.remove(draft.id) } else { excluded.insert(draft.id) } }))
                     TextField("Name", text: $draft.instance.name)
                     LabeledContent("Address", value: draft.instance.baseURL.absoluteString)
-                    switch draft.instance.kind {
-                    case .komodo:
-                        SecureField("API key", text: part($draft.secret, 0))
-                        SecureField("API secret", text: part($draft.secret, 1))
-                    case .glances:
-                        TextField("Username (optional)", text: part($draft.secret, 0))
-                        SecureField("Password (optional)", text: part($draft.secret, 1))
-                    case .plex:
-                        SecureField("Plex token", text: $draft.secret)
-                    default:
-                        SecureField("API key", text: $draft.secret)
-                    }
+                    SecretFields(kind: draft.instance.kind, secret: $draft.secret)
                 }
             }
             if !review.skipped.isEmpty {

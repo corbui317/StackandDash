@@ -189,6 +189,19 @@ final class AppModel {
         await engine.detect(source, at: url, secret: secret, certPin: certPin)
     }
 
+    /// Reads the file picked for "Import from Homepage"; sets `errorMessage` if it can't.
+    func readHomepage(_ picked: Result<URL, any Error>) -> HomepageImport.Result? {
+        do {
+            let url = try picked.get()
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return try HomepageImport.parse(String(contentsOf: url, encoding: .utf8))
+        } catch {
+            errorMessage = "Could not import that file: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
     /// Returns false (and sets `errorMessage`) if nothing could be saved.
     @discardableResult
     func save(_ instance: Instance, secret: String) -> Bool {

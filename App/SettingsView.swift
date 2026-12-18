@@ -81,15 +81,7 @@ struct SettingsView: View {
         }
         .frame(width: 600, height: 440)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.yaml]) { picked in
-            do {
-                let url = try picked.get()
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let result = try HomepageImport.parse(String(contentsOf: url, encoding: .utf8))
-                review = DraftReview(drafts: result.drafts, skipped: result.skipped)
-            } catch {
-                model.errorMessage = "Could not import that file: \(error.localizedDescription)"
-            }
+            if let result = model.readHomepage(picked) { review = DraftReview(drafts: result.drafts, skipped: result.skipped) }
         }
         .sheet(item: $review) { DraftReviewSheet(review: $0) }
         // The review opens only after the detect sheet has fully closed; two sheets can't swap in one step.
@@ -116,6 +108,8 @@ struct InstanceEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var instance: Instance
+    /// Set by the wizard, which collects apps and saves them all on Continue.
+    var collect: ((DraftInstance) -> Void)?
     @State private var address = ""
     @State private var secret = ""
     @State private var result: TestResult?
@@ -148,15 +142,7 @@ struct InstanceEditor: View {
         Form {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
-            if instance.kind == .glances {
-                TextField("Username (optional)", text: part($secret, 0))
-                SecureField("Password (optional)", text: part($secret, 1))
-            } else if instance.kind == .komodo {
-                SecureField("API key", text: part($secret, 0))
-                SecureField("API secret", text: part($secret, 1))
-            } else if instance.kind != .docker {
-                SecureField(instance.kind == .plex ? "Plex token" : instance.kind == .portainer ? "Access token" : "API key", text: $secret)
-            }
+            SecretFields(kind: instance.kind, secret: $secret)
             Toggle("Read-only", isOn: $instance.readOnly)
             if instance.certPin != nil {
                 LabeledContent("Trusted certificate") {
@@ -164,16 +150,7 @@ struct InstanceEditor: View {
                 }
             }
             NotificationToggles(instance: $instance)
-            switch result {
-            case .success:
-                Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .failure(let message):
-                Label(message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
-            case .untrustedCertificate:
-                Label("The server's certificate is not trusted yet.", systemImage: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
-            case nil:
-                EmptyView()
-            }
+            TestResultLabel(result: result)
         }
         .formStyle(.grouped)
         .frame(width: 440)
@@ -185,26 +162,76 @@ struct InstanceEditor: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
-                    if let candidate = parsed, model.save(candidate, secret: secret) { dismiss() }
+                    guard let candidate = parsed else { return }
+                    if let collect {
+                        collect(DraftInstance(instance: candidate, secret: secret))
+                        dismiss()
+                    } else if model.save(candidate, secret: secret) {
+                        dismiss()
+                    }
                 }
                 .disabled(parsed == nil)
             }
         }
-        .alert("Trust this certificate?", isPresented: Binding(get: { untrusted != nil }, set: { if !$0 { untrusted = nil } }), presenting: untrusted) { fingerprint in
-            Button("Trust") {
-                if let candidate = parsed {
-                    instance.baseURL = candidate.baseURL
-                    instance.certPin = fingerprint
-                    test()
-                }
+        .trustCertificateAlert($untrusted) { fingerprint in
+            if let candidate = parsed {
+                instance.baseURL = candidate.baseURL
+                instance.certPin = fingerprint
+                test()
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { fingerprint in
-            Text("This server uses a certificate your Mac doesn't trust, which is normal for a self-signed one. Only continue if this is your server. StacknDash will accept this certificate and no other.\n\nSHA-256: \(fingerprint)")
         }
         .onAppear {
             if instance.baseURL.host != nil { address = instance.baseURL.absoluteString }
             secret = model.secret(for: instance)
+        }
+    }
+}
+
+/// The fields an app of this kind signs in with.
+struct SecretFields: View {
+    let kind: AppKind
+    @Binding var secret: String
+
+    var body: some View {
+        switch kind {
+        case .glances:
+            TextField("Username (optional)", text: part($secret, 0))
+            SecureField("Password (optional)", text: part($secret, 1))
+        case .komodo:
+            SecureField("API key", text: part($secret, 0))
+            SecureField("API secret", text: part($secret, 1))
+        case .docker:
+            EmptyView()
+        default:
+            SecureField(kind == .plex ? "Plex token" : kind == .portainer ? "Access token" : "API key", text: $secret)
+        }
+    }
+}
+
+struct TestResultLabel: View {
+    let result: TestResult?
+
+    var body: some View {
+        switch result {
+        case .success:
+            Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failure(let message):
+            Label(message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
+        case .untrustedCertificate:
+            Label("The server's certificate is not trusted yet.", systemImage: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+extension View {
+    func trustCertificateAlert(_ fingerprint: Binding<String?>, trust: @escaping (String) -> Void) -> some View {
+        alert("Trust this certificate?", isPresented: Binding(get: { fingerprint.wrappedValue != nil }, set: { if !$0 { fingerprint.wrappedValue = nil } }), presenting: fingerprint.wrappedValue) { value in
+            Button("Trust") { trust(value) }
+            Button("Cancel", role: .cancel) {}
+        } message: { value in
+            Text("This server uses a certificate your Mac doesn't trust, which is normal for a self-signed one. Only continue if this is your server. StacknDash will accept this certificate and no other.\n\nSHA-256: \(value)")
         }
     }
 }

@@ -3,13 +3,14 @@ import StackKit
 import SwiftUI
 
 enum SetupStep: Int, CaseIterable {
-    case welcome, connect, pick, done
+    case welcome, connect, pick, keys, done
 
     var title: String {
         switch self {
         case .welcome: "Welcome"
         case .connect: "Connect"
         case .pick: "Pick apps"
+        case .keys: "Add keys"
         case .done: "Done"
         }
     }
@@ -49,6 +50,13 @@ private struct SetupWizard: View {
             footer.padding(16)
         }
         .onAppear { plan = WizardPlan(existing: model.instances) }
+        // A separate view, so this alert doesn't shadow the certificate ones.
+        .background {
+            Color.clear.alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+        }
     }
 
     private var indicator: some View {
@@ -71,10 +79,15 @@ private struct SetupWizard: View {
             VStack(spacing: 4) {
                 heading("Connect your server", "StacknDash lists its containers and picks out the apps it knows.")
                 DetectFields(detection: detection)
-                Button("I don't use these") { move(1) }.buttonStyle(.link)
+                Button("I don't use these") { step = .keys }.buttonStyle(.link)
             }
         case .pick:
             picks
+        case .keys:
+            VStack(spacing: 4) {
+                heading("Add keys", "Test each one, or leave it for later in Settings.")
+                WizardKeys(plan: $plan)
+            }
         case .done:
             message("You're all set", symbol: "checkmark.circle",
                     text: "Run setup again any time from Settings to add more.")
@@ -105,13 +118,15 @@ private struct SetupWizard: View {
             } else {
                 Form {
                     ForEach(plan.picks) { pick in
+                        // Saved by an earlier Continue in this run; unticking it here would not remove it.
+                        let saved = model.instances.contains { $0.id == pick.id }
                         Toggle(isOn: Binding(get: { pick.selected || pick.alreadyAdded }, set: { plan.setSelected($0, pick.id) })) {
                             Text(pick.draft.instance.name)
                             Text([pick.draft.instance.kind.displayName, pick.draft.instance.baseURL.absoluteString,
-                                  pick.alreadyAdded ? "Already added" : plan.isAnotherInstance(pick) ? "New instance" : nil]
+                                  pick.alreadyAdded || saved ? "Already added" : plan.isAnotherInstance(pick) ? "New instance" : nil]
                                 .compactMap { $0 }.joined(separator: " · "))
                         }
-                        .disabled(pick.alreadyAdded)
+                        .disabled(pick.alreadyAdded || saved)
                     }
                 }
                 .formStyle(.grouped)
@@ -157,6 +172,12 @@ private struct SetupWizard: View {
                 plan.add(drafts)
                 move(1)
             }
+        case .keys:
+            // Saving again after Back reuses the same ids, so nothing is added twice.
+            for draft in plan.toSave {
+                guard model.save(draft.instance, secret: draft.secret) else { return }
+            }
+            move(1)
         case .done:
             model.endSetup(.finished)
             dismissWindow(id: "setup")

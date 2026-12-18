@@ -6,6 +6,11 @@ public struct DraftInstance: Identifiable, Equatable, Sendable {
     public var instance: Instance
     public var secret: String
     public var id: UUID { instance.id }
+
+    public init(instance: Instance, secret: String) {
+        self.instance = instance
+        self.secret = secret
+    }
 }
 
 public enum HomepageImport {

@@ -16,7 +16,7 @@ struct WizardPlanTests {
 
     @Test func aConfiguredAppAtTheSameAddressIsAlreadyAdded() {
         var plan = WizardPlan(existing: [radarr(url: "http://NAS.local:7878/")])
-        plan.add([draft("http://nas.local:7878")])
+        #expect(plan.add([draft("http://nas.local:7878")]) == ["radarr"])
         #expect(plan.picks.map(\.alreadyAdded) == [true])
         plan.setSelected(true, plan.picks[0].id)
         #expect(plan.toSave.isEmpty)
@@ -47,6 +47,16 @@ struct WizardPlanTests {
         plan.add([draft("http://nas.local:7878", secret: "typed")])
         plan.add([draft("http://nas.local:7878")])
         #expect(plan.toSave.map(\.secret) == ["typed"])
+    }
+
+    @Test func theKeyAndTrustedCertificateEnteredForAPickAreSaved() {
+        var plan = WizardPlan(existing: [])
+        plan.add([draft("https://nas.local:7878")])
+        var edited = plan.picks[0].draft
+        edited.secret = "k"
+        edited.instance.certPin = "abc"
+        plan.update(edited)
+        #expect(plan.toSave == [edited])
     }
 
     @Test func anAppWithoutAKeyIsStillSaved() {

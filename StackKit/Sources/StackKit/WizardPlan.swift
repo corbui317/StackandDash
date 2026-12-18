@@ -22,8 +22,12 @@ public struct WizardPlan: Sendable {
     }
 
     /// Detection, Homepage import and adding by hand all come through here.
-    public mutating func add(_ drafts: [DraftInstance]) {
+    /// Returns the names of those already configured, so the user can be told why nothing new appeared.
+    @discardableResult
+    public mutating func add(_ drafts: [DraftInstance]) -> [String] {
+        var known: [String] = []
         for draft in drafts {
+            if existing.contains(where: { Self.same($0, draft.instance) }) { known.append(draft.instance.name) }
             if let i = picks.firstIndex(where: { Self.same($0.draft.instance, draft.instance) }) {
                 // Same app again: tick it, and take the key if this time there is one.
                 picks[i].selected = !picks[i].alreadyAdded
@@ -33,6 +37,7 @@ public struct WizardPlan: Sendable {
                 picks.append(Pick(draft: draft, alreadyAdded: added, selected: !added))
             }
         }
+        return known
     }
 
     public mutating func setSelected(_ on: Bool, _ id: UUID) {
