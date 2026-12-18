@@ -76,6 +76,7 @@ struct SettingsView: View {
         TabView {
             Tab("General", systemImage: "gearshape") { general }
             Tab("Services", systemImage: "server.rack") { services }
+            Tab("Sidebar", systemImage: "sidebar.left") { SidebarSettings() }
             Tab("Setup", systemImage: "wand.and.stars") { setup }
         }
         .frame(width: 600, height: 440)
