@@ -3,11 +3,13 @@ import StackKit
 import SwiftUI
 
 enum SetupStep: Int, CaseIterable {
-    case welcome, done
+    case welcome, connect, pick, done
 
     var title: String {
         switch self {
         case .welcome: "Welcome"
+        case .connect: "Connect"
+        case .pick: "Pick apps"
         case .done: "Done"
         }
     }
@@ -37,6 +39,8 @@ private struct SetupWizard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var step = SetupStep.welcome
+    @State private var plan = WizardPlan(existing: [])
+    @State private var detection = Detection()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +48,7 @@ private struct SetupWizard: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             footer.padding(16)
         }
+        .onAppear { plan = WizardPlan(existing: model.instances) }
     }
 
     private var indicator: some View {
@@ -62,6 +67,14 @@ private struct SetupWizard: View {
         case .welcome:
             message("Welcome to StacknDash", symbol: "square.grid.2x2",
                     text: "Connect your server and apps, and they show up on one board. You can skip this and run it later from Settings.")
+        case .connect:
+            VStack(spacing: 4) {
+                heading("Connect your server", "StacknDash lists its containers and picks out the apps it knows.")
+                DetectFields(detection: detection)
+                Button("I don't use these") { move(1) }.buttonStyle(.link)
+            }
+        case .pick:
+            picks
         case .done:
             message("You're all set", symbol: "checkmark.circle",
                     text: "Run setup again any time from Settings to add more.")
@@ -76,6 +89,36 @@ private struct SetupWizard: View {
         }
     }
 
+    private func heading(_ title: String, _ text: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title).font(.title2.weight(.semibold))
+            Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private var picks: some View {
+        VStack(spacing: 4) {
+            heading("Pick your apps", "Untick anything you don't want.")
+            if plan.picks.isEmpty {
+                message("No supported apps found", symbol: "magnifyingglass", text: "Continue to add your apps by hand.")
+            } else {
+                Form {
+                    ForEach(plan.picks) { pick in
+                        Toggle(isOn: Binding(get: { pick.selected || pick.alreadyAdded }, set: { plan.setSelected($0, pick.id) })) {
+                            Text(pick.draft.instance.name)
+                            Text([pick.draft.instance.kind.displayName, pick.draft.instance.baseURL.absoluteString,
+                                  pick.alreadyAdded ? "Already added" : plan.isAnotherInstance(pick) ? "New instance" : nil]
+                                .compactMap { $0 }.joined(separator: " · "))
+                        }
+                        .disabled(pick.alreadyAdded)
+                    }
+                }
+                .formStyle(.grouped)
+            }
+        }
+    }
+
     private var footer: some View {
         HStack {
             if step == .welcome {
@@ -84,11 +127,21 @@ private struct SetupWizard: View {
                 Button("Back") { move(-1) }.buttonStyle(.glass)
             }
             Spacer()
-            Button(step == .welcome ? "Get Started" : step == .done ? "Done" : "Continue") { next() }
+            Button(primaryTitle) { next() }
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
+                .disabled(step == .connect && (detection.url == nil || detection.working))
         }
         .controlSize(.large)
+    }
+
+    private var primaryTitle: String {
+        switch step {
+        case .welcome: "Get Started"
+        case .connect: detection.working ? "Looking…" : "Continue"
+        case .done: "Done"
+        default: "Continue"
+        }
     }
 
     private func move(_ by: Int) {
@@ -96,8 +149,19 @@ private struct SetupWizard: View {
     }
 
     private func next() {
-        guard step == .done else { return move(1) }
-        model.endSetup(.finished)
-        dismissWindow(id: "setup")
+        switch step {
+        case .connect:
+            detection.run(model) { drafts in
+                // The user may have skipped ahead or gone back while it was looking.
+                guard step == .connect else { return }
+                plan.add(drafts)
+                move(1)
+            }
+        case .done:
+            model.endSetup(.finished)
+            dismissWindow(id: "setup")
+        default:
+            move(1)
+        }
     }
 }

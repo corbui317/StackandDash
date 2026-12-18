@@ -1,33 +1,32 @@
 import StackKit
 import SwiftUI
 
-struct DetectSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let found: ([DraftInstance]) -> Void
-    @State private var source = DetectSource.komodo
-    @State private var address = ""
-    @State private var secret = ""
-    @State private var error: String?
-    @State private var working = false
-    @State private var untrusted: String?
-    @State private var pin: String?
+/// What the user typed to look for apps on a server, and how the looking went. Nothing here is saved.
+@MainActor @Observable
+final class Detection {
+    var source = DetectSource.komodo { didSet { secret = ""; error = nil; pin = nil } }
+    var address = "" { didSet { pin = nil } }
+    var secret = ""
+    var error: String?
+    var working = false
+    var untrusted: String?
+    private var pin: String?
+    private var found: (([DraftInstance]) -> Void)?
 
-    private var url: URL? {
+    var url: URL? {
         guard let url = URL(string: address.trimmingCharacters(in: .whitespaces)),
               ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil else { return nil }
         return url
     }
 
-    private func run() {
-        guard let url else { return }
+    func run(_ model: AppModel, found: @escaping ([DraftInstance]) -> Void) {
+        guard let url, !working else { return }
+        self.found = found
         working = true
         error = nil
         Task {
             switch await model.detect(source, at: url, secret: secret, certPin: pin) {
-            case .found(let drafts):
-                found(drafts)
-                dismiss()
+            case .found(let drafts): found(drafts)
             case .untrustedCertificate(let fingerprint): untrusted = fingerprint
             case .failure(let message): error = message
             }
@@ -35,42 +34,40 @@ struct DetectSheet: View {
         }
     }
 
+    func trust(_ fingerprint: String, _ model: AppModel) {
+        pin = fingerprint
+        if let found { run(model, found: found) }
+    }
+}
+
+struct DetectFields: View {
+    @Environment(AppModel.self) private var model
+    @Bindable var detection: Detection
+
     var body: some View {
         Form {
-            Picker("Look in", selection: $source) {
+            Picker("Look in", selection: $detection.source) {
                 ForEach(DetectSource.allCases) { Text($0.rawValue).tag($0) }
             }
-            TextField("Address", text: $address, prompt: Text(prompt))
-            switch source {
+            TextField("Address", text: $detection.address, prompt: Text(prompt))
+            switch detection.source {
             case .komodo:
-                SecureField("API key", text: part($secret, 0))
-                SecureField("API secret", text: part($secret, 1))
+                SecureField("API key", text: part($detection.secret, 0))
+                SecureField("API secret", text: part($detection.secret, 1))
             case .portainer:
-                SecureField("Access token", text: $secret)
+                SecureField("Access token", text: $detection.secret)
             case .docker:
                 EmptyView()
             }
-            if let error {
+            if let error = detection.error {
                 Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
             }
             Text("These details are used once to list your containers and are not saved.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .onChange(of: source) { secret = ""; error = nil; pin = nil }
-        .onChange(of: address) { pin = nil }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(working ? "Looking…" : "Find") { run() }.disabled(url == nil || working)
-            }
-        }
-        .alert("Trust this certificate?", isPresented: Binding(get: { untrusted != nil }, set: { if !$0 { untrusted = nil } }), presenting: untrusted) { fingerprint in
-            Button("Trust") {
-                pin = fingerprint
-                run()
-            }
+        .alert("Trust this certificate?", isPresented: Binding(get: { detection.untrusted != nil }, set: { if !$0 { detection.untrusted = nil } }), presenting: detection.untrusted) { fingerprint in
+            Button("Trust") { detection.trust(fingerprint, model) }
             Button("Cancel", role: .cancel) {}
         } message: { fingerprint in
             Text("This server uses a certificate your Mac doesn't trust. Only continue if this is your server.\n\nSHA-256: \(fingerprint)")
@@ -78,10 +75,34 @@ struct DetectSheet: View {
     }
 
     private var prompt: String {
-        switch source {
+        switch detection.source {
         case .komodo: "http://nas.local:9120"
         case .docker: "http://nas.local:2375"
         case .portainer: "https://nas.local:9443"
         }
+    }
+}
+
+struct DetectSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let found: ([DraftInstance]) -> Void
+    @State private var detection = Detection()
+
+    var body: some View {
+        DetectFields(detection: detection)
+            .frame(width: 440)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(detection.working ? "Looking…" : "Find") {
+                        detection.run(model) {
+                            found($0)
+                            dismiss()
+                        }
+                    }
+                    .disabled(detection.url == nil || detection.working)
+                }
+            }
     }
 }

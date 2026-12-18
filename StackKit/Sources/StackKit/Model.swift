@@ -4,6 +4,20 @@ public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case radarr, sonarr, prowlarr, komodo, plex, seerr, tautulli, glances, portainer, docker
     public var id: String { rawValue }
     public var displayName: String { self == .docker ? "Docker Engine" : rawValue.capitalized }
+
+    /// Where to find what this app asks for when signing in.
+    public var keyHint: String {
+        switch self {
+        case .radarr, .sonarr, .prowlarr: "\(displayName): Settings > General > Security > API Key"
+        case .komodo: "Komodo: Settings > Profile > API Keys (the key and its secret)"
+        case .plex: "Plex: open an item, Get Info > View XML, and copy X-Plex-Token from the address"
+        case .seerr: "Seerr: Settings > General > API Key"
+        case .tautulli: "Tautulli: Settings > Web Interface > API key"
+        case .glances: "Glances: only needed if you started it with a password"
+        case .portainer: "Portainer: My account > Access tokens"
+        case .docker: "Docker Engine needs no key"
+        }
+    }
 }
 
 /// Non-secret settings for one service instance. Secrets live in a `SecretStore`, keyed by `id`.
