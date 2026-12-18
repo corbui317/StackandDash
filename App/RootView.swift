@@ -30,7 +30,30 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
+extension SidebarItem {
+    /// The page this item opens; nil for the Servers group.
+    var page: Page? {
+        switch self {
+        case .servers: nil
+        case .downloads: .downloads
+        case .calendar: .calendar
+        case .libraryHealth: .libraryHealth
+        case .containers: .containers
+        case .streams: .plex
+        case .indexers: .indexers
+        case .requests: .requests
+        case .history: .history
+        case .system: .system
+        }
+    }
+
+    var title: String { page?.rawValue ?? "Servers" }
+    var symbol: String { page?.symbol ?? "server.rack" }
+}
+
 extension Page {
+    var item: SidebarItem? { SidebarItem.allCases.first { $0.page == self } }
+
     /// Where a card on the board leads.
     init?(kind: AppKind?) {
         switch kind {
@@ -53,12 +76,11 @@ enum Destination: Hashable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @State private var dest: Destination?
 
     /// The page on screen, or nil when it is the board.
     private var page: Page? {
         if let d = model.detail { return d }
-        if case .page(let p)? = dest { return p }
+        if case .page(let p)? = model.destination, p != .board { return p }
         return nil
     }
 
@@ -123,33 +145,66 @@ struct RootView: View {
     }
 
     private var sidebar: some View {
-            List(selection: $dest) {
-                if let board = model.snapshot.board {
-                    Section("Servers") {
-                        ForEach(board.sections) { server in
-                            Label(server.name, systemImage: server.online ? "server.rack" : "exclamationmark.triangle.fill")
-                                .tag(Destination.server(server.id))
-                            ForEach(server.stacks) { stack in
-                                Label(stack.name, systemImage: "square.stack.3d.up")
-                                    .padding(.leading, 14)
-                                    .tag(Destination.stack(stack.id))
+        @Bindable var model = model
+        return List(selection: $model.destination) {
+            Label(Page.board.rawValue, systemImage: Page.board.symbol).tag(Destination.page(.board))
+            // Neighbouring pages share one "Apps" section, wherever the user put the Servers group.
+            let groups = sidebarGroups
+            ForEach(groups, id: \.self) { group in
+                if group == [.servers] {
+                    Section("Servers") { servers }
+                        .contextMenu { removeButton(.servers) }
+                } else {
+                    Section(group == groups.first { $0 != [.servers] } ? "Apps" : "") {
+                        ForEach(group) { item in
+                            if let page = item.page {
+                                Label(item.title, systemImage: item.symbol).tag(Destination.page(page))
+                                    .contextMenu { removeButton(item) }
                             }
                         }
                     }
                 }
-                Section("Apps") {
-                    ForEach(Page.allCases.filter { $0 != .board }) { page in
-                        Label(page.rawValue, systemImage: page.symbol).tag(Destination.page(page))
-                    }
+            }
+        }
+        .onChange(of: model.destination) { _, new in
+            model.detail = nil
+            switch new {
+            case .server(let id), .stack(let id): model.boardTarget = id
+            default: break
+            }
+        }
+    }
+
+    private var sidebarGroups: [[SidebarItem]] {
+        model.sidebarItems.reduce(into: []) { groups, item in
+            if item != .servers, let last = groups.last, last != [.servers] {
+                groups[groups.count - 1].append(item)
+            } else {
+                groups.append([item])
+            }
+        }
+    }
+
+    @ViewBuilder private var servers: some View {
+        if let board = model.snapshot.board {
+            ForEach(board.sections) { server in
+                Label(server.name, systemImage: server.online ? "server.rack" : "exclamationmark.triangle.fill")
+                    .tag(Destination.server(server.id))
+                    .contextMenu { removeButton(.servers) }
+                ForEach(server.stacks) { stack in
+                    Label(stack.name, systemImage: "square.stack.3d.up")
+                        .padding(.leading, 14)
+                        .tag(Destination.stack(stack.id))
+                        .contextMenu { removeButton(.servers) }
                 }
             }
-            .onChange(of: dest) { _, new in
-                model.detail = nil
-                switch new {
-                case .server(let id), .stack(let id): model.boardTarget = id
-                default: break
-                }
-            }
+        } else {
+            Text("No servers yet").foregroundStyle(.secondary)
+        }
+    }
+
+    private func removeButton(_ item: SidebarItem) -> some View {
+        Button("Remove from Sidebar") { model.removeFromSidebar(item) }
     }
 
     @ViewBuilder private func pageView(_ page: Page) -> some View {

@@ -15,6 +15,8 @@ final class AppModel {
     /// A server or stack the board should scroll to.
     var boardTarget: String?
     var actionError: String?
+    /// The sidebar's selection.
+    var destination: Destination?
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
@@ -65,6 +67,30 @@ final class AppModel {
         guard state == .finished || boardPrefs.setup == nil else { return }
         boardPrefs.setup = state
         try? store.saveBoardPrefs(boardPrefs)
+    }
+
+    var sidebarItems: [SidebarItem] {
+        boardPrefs.sidebar.visible(kinds: Set(instances.map(\.kind)), hasServers: snapshot.board != nil)
+    }
+
+    var hiddenSidebarItems: [SidebarItem] {
+        boardPrefs.sidebar.hidden(kinds: Set(instances.map(\.kind)), hasServers: snapshot.board != nil)
+    }
+
+    func changeSidebar(_ change: (inout SidebarLayout) -> Void) {
+        change(&boardPrefs.sidebar)
+        try? store.saveBoardPrefs(boardPrefs)
+    }
+
+    func removeFromSidebar(_ item: SidebarItem) {
+        // Don't leave a page on screen with nothing selected in the sidebar.
+        let selected: Bool = switch destination {
+        case .page(let page): page.item == item
+        case .server, .stack: item == .servers
+        case nil: false
+        }
+        if selected { destination = .page(.board) }
+        changeSidebar { $0.remove(item) }
     }
 
     func setDownloadIcons(_ on: Bool) {
