@@ -3,7 +3,7 @@ import StackKit
 import SwiftUI
 
 enum SetupStep: Int, CaseIterable {
-    case welcome, connect, pick, keys, done
+    case welcome, connect, pick, keys, sidebar, done
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum SetupStep: Int, CaseIterable {
         case .connect: "Connect"
         case .pick: "Pick apps"
         case .keys: "Add keys"
+        case .sidebar: "Sidebar"
         case .done: "Done"
         }
     }
@@ -87,6 +88,14 @@ private struct SetupWizard: View {
             VStack(spacing: 4) {
                 heading("Add keys", "Test each one, or leave it for later in Settings.")
                 WizardKeys(plan: $plan)
+            }
+        case .sidebar:
+            VStack(spacing: 4) {
+                heading("Choose your sidebar", "The Board is always at the top. You can change this later in Settings.")
+                Form {
+                    ForEach(model.boardPrefs.sidebar.all) { SidebarToggle(item: $0) }
+                }
+                .formStyle(.grouped)
             }
         case .done:
             message("You're all set", symbol: "checkmark.circle",

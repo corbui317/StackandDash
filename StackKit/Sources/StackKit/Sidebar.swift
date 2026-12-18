@@ -40,7 +40,8 @@ public struct SidebarLayout: Codable, Equatable, Sendable {
         added = try Set(items(.added))
     }
 
-    private var all: [SidebarItem] {
+    /// Every item, shown or not, in the user's order.
+    public var all: [SidebarItem] {
         var out = order
         let defaults = SidebarItem.allCases
         for (i, item) in defaults.enumerated() where !out.contains(item) {

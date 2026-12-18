@@ -16,7 +16,7 @@ final class AppModel {
     var boardTarget: String?
     var actionError: String?
     /// The sidebar's selection.
-    var destination: Destination?
+    var destination: Destination? = .page(.board)
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
@@ -66,6 +66,10 @@ final class AppModel {
     func endSetup(_ state: SetupState) {
         guard state == .finished || boardPrefs.setup == nil else { return }
         boardPrefs.setup = state
+        if state == .finished {
+            detail = nil
+            destination = .page(.board)
+        }
         try? store.saveBoardPrefs(boardPrefs)
     }
 
