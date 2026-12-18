@@ -75,6 +75,27 @@ final class AppModel {
         try? store.saveBoardPrefs(boardPrefs)
     }
 
+    /// Opens a page from a board card. The sidebar selects nothing, so that clicking Board there is a change it notices.
+    func open(_ page: Page) {
+        detail = page
+        destination = nil
+    }
+
+    func closeDetail() {
+        detail = nil
+        destination = .page(.board)
+    }
+
+    /// Goes back to the board if the selected item has left the sidebar: removed, reset, or its app deleted.
+    func dropHiddenSelection() {
+        let item: SidebarItem? = switch destination {
+        case .page(let page): page.item
+        case .server, .stack: .servers
+        case nil: nil
+        }
+        if let item, !sidebarItems.contains(item) { destination = .page(.board) }
+    }
+
     var sidebarItems: [SidebarItem] {
         boardPrefs.sidebar.visible(kinds: Set(instances.map(\.kind)), hasServers: snapshot.board != nil)
     }
@@ -86,17 +107,6 @@ final class AppModel {
     func changeSidebar(_ change: (inout SidebarLayout) -> Void) {
         change(&boardPrefs.sidebar)
         try? store.saveBoardPrefs(boardPrefs)
-    }
-
-    func removeFromSidebar(_ item: SidebarItem) {
-        // Don't leave a page on screen with nothing selected in the sidebar.
-        let selected: Bool = switch destination {
-        case .page(let page): page.item == item
-        case .server, .stack: item == .servers
-        case nil: false
-        }
-        if selected { destination = .page(.board) }
-        changeSidebar { $0.remove(item) }
     }
 
     func setDownloadIcons(_ on: Bool) {

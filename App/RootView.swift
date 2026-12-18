@@ -114,7 +114,7 @@ struct RootView: View {
             .toolbar {
                 if model.detail != nil {
                     ToolbarItem(placement: .navigation) {
-                        Button("Board", systemImage: "chevron.backward") { model.detail = nil }
+                        Button("Board", systemImage: "chevron.backward") { model.closeDetail() }
                     }
                 }
                 if page == nil {
@@ -166,8 +166,10 @@ struct RootView: View {
                 }
             }
         }
+        .onChange(of: model.sidebarItems, initial: true) { model.dropHiddenSelection() }
         .onChange(of: model.destination) { _, new in
-            model.detail = nil
+            // Nil is a card opening its page.
+            if new != nil { model.detail = nil }
             switch new {
             case .server(let id), .stack(let id): model.boardTarget = id
             default: break
@@ -204,7 +206,7 @@ struct RootView: View {
     }
 
     private func removeButton(_ item: SidebarItem) -> some View {
-        Button("Remove from Sidebar") { model.removeFromSidebar(item) }
+        Button("Remove from Sidebar") { model.changeSidebar { $0.remove(item) } }
     }
 
     @ViewBuilder private func pageView(_ page: Page) -> some View {

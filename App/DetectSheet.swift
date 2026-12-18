@@ -11,7 +11,7 @@ final class Detection {
     var working = false
     var untrusted: String?
     private var pin: String?
-    private var found: (([DraftInstance]) -> Void)?
+    private var found: (([DraftInstance], DraftInstance) -> Void)?
 
     var url: URL? {
         guard let url = URL(string: address.trimmingCharacters(in: .whitespaces)),
@@ -19,17 +19,20 @@ final class Detection {
         return url
     }
 
-    func run(_ model: AppModel, found: @escaping ([DraftInstance]) -> Void) {
+    /// `found` also gets the server that was looked in, with what was entered for it.
+    func run(_ model: AppModel, found: @escaping ([DraftInstance], DraftInstance) -> Void) {
         guard let url, !working else { return }
         self.found = found
         working = true
         error = nil
+        // Taken now: the fields can be edited while it looks.
+        let (source, secret, pin) = (source, secret, pin)
         Task {
             switch await model.detect(source, at: url, secret: secret, certPin: pin) {
             case .found(let drafts):
                 // The closure holds the view that holds this object; let both go.
                 self.found = nil
-                found(drafts)
+                found(drafts, source.server(at: url, secret: secret, certPin: pin))
             case .untrustedCertificate(let fingerprint): untrusted = fingerprint
             case .failure(let message): error = message
             }
@@ -99,8 +102,8 @@ struct DetectSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(detection.working ? "Looking…" : "Find") {
-                        detection.run(model) {
-                            found($0)
+                        detection.run(model) { drafts, _ in
+                            found(drafts)
                             dismiss()
                         }
                     }

@@ -44,7 +44,7 @@ struct SidebarToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(get: { model.sidebarItems.contains(item) }, set: { on in
-            if on { model.changeSidebar { $0.add(item) } } else { model.removeFromSidebar(item) }
+            if on { model.changeSidebar { $0.add(item) } } else { model.changeSidebar { $0.remove(item) } }
         })) {
             Label(item.title, systemImage: item.symbol).frame(maxWidth: .infinity, alignment: .leading)
         }

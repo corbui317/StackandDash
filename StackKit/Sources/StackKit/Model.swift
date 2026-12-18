@@ -5,6 +5,16 @@ public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var id: String { rawValue }
     public var displayName: String { self == .docker ? "Docker Engine" : rawValue.capitalized }
 
+    /// Whether `secret` holds enough to sign in. Docker takes no key, and Glances often runs without a password.
+    public func canSignIn(with secret: String) -> Bool {
+        let parts = secret.split(separator: "\n").filter { $0.contains { !$0.isWhitespace } }
+        return switch self {
+        case .docker, .glances: true
+        case .komodo: parts.count == 2
+        default: !parts.isEmpty
+        }
+    }
+
     /// Where to find what this app asks for when signing in.
     public var keyHint: String {
         switch self {

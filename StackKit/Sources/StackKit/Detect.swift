@@ -5,6 +5,18 @@ public enum DetectSource: String, CaseIterable, Identifiable, Sendable {
     case docker = "Docker Engine API"
     case portainer = "Portainer"
     public var id: String { rawValue }
+
+    /// The server that was looked in, as an app to add.
+    public func server(at url: URL, secret: String, certPin: String?) -> DraftInstance {
+        let kind: AppKind = switch self {
+        case .komodo: .komodo
+        case .docker: .docker
+        case .portainer: .portainer
+        }
+        var instance = Instance(name: kind.displayName, kind: kind, baseURL: url)
+        instance.certPin = certPin
+        return DraftInstance(instance: instance, secret: secret)
+    }
 }
 
 public enum DetectResult: Equatable, Sendable {

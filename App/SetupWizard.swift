@@ -41,7 +41,7 @@ private struct SetupWizard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var step = SetupStep.welcome
-    @State private var plan = WizardPlan(existing: [])
+    @State private var plan = WizardPlan()
     @State private var detection = Detection()
 
     var body: some View {
@@ -50,7 +50,6 @@ private struct SetupWizard: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
             footer.padding(16)
         }
-        .onAppear { plan = WizardPlan(existing: model.instances) }
         // A separate view, so this alert doesn't shadow the certificate ones.
         .background {
             Color.clear.alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
@@ -86,7 +85,7 @@ private struct SetupWizard: View {
             picks
         case .keys:
             VStack(spacing: 4) {
-                heading("Add keys", "Test each one, or leave it for later in Settings.")
+                heading("Add keys", "Test each one. Apps without a key aren't added yet; you can add them later in Settings.")
                 WizardKeys(plan: $plan)
             }
         case .sidebar:
@@ -127,15 +126,14 @@ private struct SetupWizard: View {
             } else {
                 Form {
                     ForEach(plan.picks) { pick in
-                        // Saved by an earlier Continue in this run; unticking it here would not remove it.
-                        let saved = model.instances.contains { $0.id == pick.id }
-                        Toggle(isOn: Binding(get: { pick.selected || pick.alreadyAdded }, set: { plan.setSelected($0, pick.id) })) {
+                        let added = plan.isAdded(pick, existing: model.instances)
+                        Toggle(isOn: Binding(get: { pick.selected || added }, set: { plan.setSelected($0, pick.id) })) {
                             Text(pick.draft.instance.name)
                             Text([pick.draft.instance.kind.displayName, pick.draft.instance.baseURL.absoluteString,
-                                  pick.alreadyAdded || saved ? "Already added" : plan.isAnotherInstance(pick) ? "New instance" : nil]
+                                  added ? "Already added" : plan.isAnotherInstance(pick, existing: model.instances) ? "New instance" : nil]
                                 .compactMap { $0 }.joined(separator: " · "))
                         }
-                        .disabled(pick.alreadyAdded || saved)
+                        .disabled(added)
                     }
                 }
                 .formStyle(.grouped)
@@ -175,15 +173,16 @@ private struct SetupWizard: View {
     private func next() {
         switch step {
         case .connect:
-            detection.run(model) { drafts in
+            let source = detection.source
+            detection.run(model) { drafts, server in
                 // The user may have skipped ahead or gone back while it was looking.
                 guard step == .connect else { return }
-                plan.add(drafts)
+                plan.connected(source, server, found: drafts, existing: model.instances)
                 move(1)
             }
         case .keys:
-            // Saving again after Back reuses the same ids, so nothing is added twice.
-            for draft in plan.toSave {
+            // Only what isn't configured yet, so Back and Continue never adds or overwrites.
+            for draft in plan.toSave(existing: model.instances) {
                 guard model.save(draft.instance, secret: draft.secret) else { return }
             }
             move(1)

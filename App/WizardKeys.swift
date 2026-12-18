@@ -12,10 +12,10 @@ struct WizardKeys: View {
     var body: some View {
         VStack(spacing: 4) {
             Form {
-                if plan.toSave.isEmpty {
+                if plan.cards(existing: model.instances).isEmpty {
                     Text("No apps to add yet. Add one below, or continue without any.").foregroundStyle(.secondary)
                 }
-                ForEach(plan.toSave) { draft in
+                ForEach(plan.cards(existing: model.instances)) { draft in
                     KeyCard(draft: draft) { plan.update($0) }
                 }
                 if let note {
@@ -42,7 +42,7 @@ struct WizardKeys: View {
     }
 
     private func add(_ drafts: [DraftInstance], skipped: [String] = []) {
-        let known = plan.add(drafts)
+        let known = plan.add(drafts, existing: model.instances, select: true)
         var lines: [String] = []
         if !known.isEmpty { lines.append("Already added: \(known.joined(separator: ", "))") }
         if !skipped.isEmpty { lines.append("Skipped: \(skipped.joined(separator: ", "))") }

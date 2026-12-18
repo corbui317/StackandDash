@@ -3,66 +3,115 @@ import Testing
 @testable import StackKit
 
 struct WizardPlanTests {
-    func draft(_ url: String, kind: AppKind = .radarr, name: String = "radarr", secret: String = "") -> DraftInstance {
+    func draft(_ url: String, kind: AppKind = .radarr, name: String = "radarr", secret: String = "k") -> DraftInstance {
         DraftInstance(instance: Instance(name: name, kind: kind, baseURL: URL(string: url)!), secret: secret)
     }
 
+    func plan(_ drafts: [DraftInstance]) -> WizardPlan {
+        var plan = WizardPlan()
+        plan.add(drafts, existing: [])
+        return plan
+    }
+
     @Test func foundAppsAreTickedAndReadyToSave() {
-        var plan = WizardPlan(existing: [])
-        plan.add([draft("http://nas.local:7878"), draft("http://nas.local:8989", kind: .sonarr)])
-        #expect(plan.picks.allSatisfy { $0.selected && !$0.alreadyAdded })
-        #expect(plan.toSave.map(\.instance.kind) == [.radarr, .sonarr])
+        let plan = plan([draft("http://nas.local:7878"), draft("http://nas.local:8989", kind: .sonarr)])
+        #expect(plan.picks.map(\.selected) == [true, true])
+        #expect(plan.toSave(existing: []).map(\.instance.kind) == [.radarr, .sonarr])
     }
 
     @Test func aConfiguredAppAtTheSameAddressIsAlreadyAdded() {
-        var plan = WizardPlan(existing: [radarr(url: "http://NAS.local:7878/")])
-        #expect(plan.add([draft("http://nas.local:7878")]) == ["radarr"])
-        #expect(plan.picks.map(\.alreadyAdded) == [true])
-        plan.setSelected(true, plan.picks[0].id)
-        #expect(plan.toSave.isEmpty)
+        let existing = [radarr(url: "http://NAS.local:7878/")]
+        var plan = WizardPlan()
+        #expect(plan.add([draft("http://nas.local:7878")], existing: existing) == ["radarr"])
+        #expect(plan.isAdded(plan.picks[0], existing: existing))
+        #expect(plan.toSave(existing: existing).isEmpty)
     }
 
     @Test func aKnownKindAtANewAddressIsANewInstance() {
-        let mine = radarr()
-        var plan = WizardPlan(existing: [mine])
-        plan.add([draft("http://nas.local:7879", name: "radarr-4k")])
-        #expect(plan.toSave.map(\.instance.name) == ["radarr-4k"])
-        #expect(plan.isAnotherInstance(plan.picks[0]))
-        #expect(!plan.toSave.contains { $0.id == mine.id })
+        let existing = [radarr()]
+        let plan = plan([draft("http://nas.local:7879", name: "radarr-4k")])
+        #expect(plan.toSave(existing: existing).map(\.instance.name) == ["radarr-4k"])
+        #expect(plan.isAnotherInstance(plan.picks[0], existing: existing))
     }
 
-    @Test func findingTheSameAppTwiceKeepsOnePickAndTakesTheKey() {
-        var plan = WizardPlan(existing: [])
-        plan.add([draft("http://nas.local:7878")])
+    /// Review bug 3: services added after the wizard opened, or saved by it, must not be saved again.
+    @Test func whatIsConfiguredNowIsNeverSavedAgain() {
+        let plan = plan([draft("http://nas.local:7878"), draft("http://nas.local:8989", kind: .sonarr)])
+        var edited = plan.picks[0].draft.instance
+        edited.name = "Renamed in Settings"
+        edited.baseURL = URL(string: "http://moved.local:7878")!
+        // The first by id (saved, then edited), the second by kind and address (added elsewhere).
+        let existing = [edited, Instance(name: "Sonarr", kind: .sonarr, baseURL: URL(string: "http://nas.local:8989")!)]
+        #expect(plan.toSave(existing: existing).isEmpty)
+        #expect(plan.cards(existing: existing).isEmpty)
+    }
+
+    /// Review bug 2: finding the same apps again keeps what the user unticked.
+    @Test func findingAgainKeepsAnUntickedAppUnticked() {
+        var plan = plan([draft("http://nas.local:7878", secret: "")])
         plan.setSelected(false, plan.picks[0].id)
         let id = plan.picks[0].id
-        plan.add([draft("http://nas.local:7878", name: "Radarr", secret: "k")])
-        #expect(plan.picks.count == 1)
-        #expect(plan.toSave.map(\.secret) == ["k"])
-        #expect(plan.toSave.map(\.id) == [id])
+        plan.add([draft("http://nas.local:7878", secret: "k")], existing: [])
+        #expect(plan.picks.map(\.id) == [id])
+        #expect(plan.picks.map(\.selected) == [false])
+        #expect(plan.picks[0].draft.secret == "k")
+    }
+
+    @Test func addingByHandTicksItAgain() {
+        var plan = plan([draft("http://nas.local:7878")])
+        plan.setSelected(false, plan.picks[0].id)
+        plan.add([draft("http://nas.local:7878")], existing: [], select: true)
+        #expect(plan.picks.map(\.selected) == [true])
     }
 
     @Test func aLaterFindWithNoKeyKeepsTheKeyAlreadyEntered() {
-        var plan = WizardPlan(existing: [])
-        plan.add([draft("http://nas.local:7878", secret: "typed")])
-        plan.add([draft("http://nas.local:7878")])
-        #expect(plan.toSave.map(\.secret) == ["typed"])
+        var plan = plan([draft("http://nas.local:7878", secret: "typed")])
+        plan.add([draft("http://nas.local:7878", secret: "")], existing: [])
+        #expect(plan.toSave(existing: []).map(\.secret) == ["typed"])
+    }
+
+    /// Review bug 6: an app that can't sign in yet is not saved, so it can't be reported as down.
+    @Test func anAppThatNeedsAKeyIsNotSavedWithoutOne() {
+        let plan = plan([
+            draft("http://nas.local:7878", secret: ""),
+            draft("http://nas.local:9120", kind: .komodo, secret: "key\n"),
+            draft("http://nas.local:2375", kind: .docker, secret: ""),
+            draft("http://nas.local:61208", kind: .glances, secret: "\n"),
+        ])
+        #expect(plan.toSave(existing: []).map(\.instance.kind) == [.docker, .glances])
+        #expect(plan.cards(existing: []).count == 4)
+    }
+
+    /// Review bug 5: the server the user connected is one of the apps.
+    @Test func theConnectedServerIsAddedWithWhatWasEntered() {
+        let url = URL(string: "https://nas.local:9443")!
+        var plan = WizardPlan()
+        plan.connected(.portainer, DetectSource.portainer.server(at: url, secret: "ptr", certPin: "abc"),
+                       found: [draft("http://nas.local:7878")], existing: [])
+        let server = plan.picks[0].draft
+        #expect(server.instance.kind == .portainer)
+        #expect(server.instance.baseURL == url)
+        #expect(server.instance.certPin == "abc")
+        #expect(server.secret == "ptr")
+        #expect(plan.picks.map(\.selected) == [true, true])
+    }
+
+    /// Komodo Core lists its own container. It is the server already entered, not a second one.
+    @Test func theDetectedKomodoCoreIsTheConnectedServer() {
+        var plan = WizardPlan()
+        let server = DetectSource.komodo.server(at: URL(string: "https://komodo.example.com")!, secret: "k\ns", certPin: nil)
+        plan.connected(.komodo, server, found: [draft("http://nas.local:9120", kind: .komodo, secret: "")], existing: [])
+        #expect(plan.toSave(existing: []).map(\.secret) == ["k\ns"])
+        #expect(plan.picks.count == 1)
     }
 
     @Test func theKeyAndTrustedCertificateEnteredForAPickAreSaved() {
-        var plan = WizardPlan(existing: [])
-        plan.add([draft("https://nas.local:7878")])
+        var plan = plan([draft("https://nas.local:7878", secret: "")])
         var edited = plan.picks[0].draft
         edited.secret = "k"
         edited.instance.certPin = "abc"
         plan.update(edited)
-        #expect(plan.toSave == [edited])
-    }
-
-    @Test func anAppWithoutAKeyIsStillSaved() {
-        var plan = WizardPlan(existing: [])
-        plan.add([draft("http://nas.local:7878")])
-        #expect(plan.toSave.map(\.secret) == [""])
+        #expect(plan.toSave(existing: []) == [edited])
     }
 
     @Test func everyAppThatTakesAKeyHasAHintOnWhereToFindIt() {
