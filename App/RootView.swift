@@ -52,6 +52,7 @@ enum Destination: Hashable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var dest: Destination?
 
     /// The page on screen, or nil when it is the board.
@@ -71,8 +72,9 @@ struct RootView: View {
                     ContentUnavailableView {
                         Label("No services yet", systemImage: "server.rack")
                     } description: {
-                        Text("Add a service in Settings to see it here.")
+                        Text("Run setup, or add a service in Settings, to see it here.")
                     } actions: {
+                        Button("Run Setup") { openWindow(id: "setup") }.buttonStyle(.glassProminent)
                         SettingsLink { Text("Open Settings") }
                     }
                 } else {

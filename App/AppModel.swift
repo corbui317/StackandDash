@@ -23,6 +23,8 @@ final class AppModel {
     /// Set when instances.json is unreadable and could not be moved aside.
     private var savingBlocked = false
     private var widgetReload: (date: Date, health: Health)?
+    /// Decided once at launch: whether the setup wizard opens instead of the main window.
+    private(set) var launchesIntoSetup = false
 
     private let store = SharedStore.standard()
     private let secrets: any SecretStore
@@ -48,6 +50,8 @@ final class AppModel {
             }
         }
         boardPrefs = store.loadBoardPrefs()
+        // Not when the saved services couldn't be read: the main window has to say so.
+        launchesIntoSetup = errorMessage == nil && boardPrefs.needsSetup(instances: instances)
         startPolling()
     }
 
@@ -55,6 +59,13 @@ final class AppModel {
     var suggestions: [Suggestion] { snapshot.suggestions(dismissed: boardPrefs.dismissedSuggestions) }
 
     func dismiss(_ suggestion: Suggestion) { toggle(\.dismissedSuggestions, suggestion.id) }
+
+    /// Finishing always records; skipping never overwrites an earlier result.
+    func endSetup(_ state: SetupState) {
+        guard state == .finished || boardPrefs.setup == nil else { return }
+        boardPrefs.setup = state
+        try? store.saveBoardPrefs(boardPrefs)
+    }
 
     func setDownloadIcons(_ on: Bool) {
         boardPrefs.downloadIcons = on

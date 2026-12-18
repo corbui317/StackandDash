@@ -10,6 +10,15 @@ struct StacknDashApp: App {
             RootView()
                 .environment(model)
         }
+        .defaultLaunchBehavior(model.launchesIntoSetup ? .suppressed : .automatic)
+        Window("Set Up StacknDash", id: "setup") {
+            SetupWindow()
+                .environment(model)
+        }
+        .defaultLaunchBehavior(model.launchesIntoSetup ? .presented : .suppressed)
+        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
         MenuBarExtra {
             MenuBarView()
                 .environment(model)

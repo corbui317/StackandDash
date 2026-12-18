@@ -1,5 +1,8 @@
 import Foundation
 
+/// How the first-run setup ended. Absent until the wizard is finished or skipped.
+public enum SetupState: String, Codable, Sendable { case finished, skipped }
+
 /// What the user chose about the board. Lives in the shared App Group; holds no secrets.
 public struct BoardPrefs: Codable, Equatable, Sendable {
     /// Deck tile id -> id of the card left on top.
@@ -16,6 +19,7 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     public var downloadIcons = true
     /// Tile id -> name of the icon the user picked for it.
     public var customIcons: [String: String] = [:]
+    public var setup: SetupState?
 
     public init() {}
 
@@ -29,7 +33,11 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         downloadIcons = try c.decodeIfPresent(Bool.self, forKey: .downloadIcons) ?? true
         customIcons = try c.decodeIfPresent([String: String].self, forKey: .customIcons) ?? [:]
         dismissedSuggestions = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedSuggestions) ?? []
+        setup = try c.decodeIfPresent(SetupState.self, forKey: .setup)
     }
+
+    /// The wizard opens by itself only on an app that has nothing and has never been set up or skipped.
+    public func needsSetup(instances: [Instance]) -> Bool { instances.isEmpty && setup == nil }
 
     /// Choices adjusted so the board shows `id` (a server or a stack): folds opened, infrastructure shown, hidden tiles brought back.
     /// What jumping to it from the sidebar needs, since the sidebar lists everything.

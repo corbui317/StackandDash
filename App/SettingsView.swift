@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var editing: Instance?
     @State private var deleting: Instance?
     @State private var picking = false
@@ -10,8 +11,28 @@ struct SettingsView: View {
     @State private var detecting = false
     @State private var detected: DraftReview?
 
-    var body: some View {
-        @Bindable var model = model
+    private var general: some View {
+        Form {
+            LaunchAtLoginToggle()
+            Toggle("Download app icons", isOn: Binding(get: { model.boardPrefs.downloadIcons }, set: { model.setDownloadIcons($0) }))
+        }
+        .formStyle(.grouped)
+    }
+
+    private var setup: some View {
+        ContentUnavailableView {
+            Label("Setup", systemImage: "wand.and.stars")
+        } description: {
+            Text("Find apps on your server and add their keys. Running setup again only adds: your services and keys are never changed or removed.")
+        } actions: {
+            Button("Run Setup Again") {
+                openWindow(id: "setup")
+                NSApp.activate()
+            }
+        }
+    }
+
+    private var services: some View {
         VStack(spacing: 0) {
             List {
                 Section("Services") {
@@ -46,13 +67,16 @@ struct SettingsView: View {
                 Button("Import from Homepage…") { picking = true }
                 Spacer()
             }
-            .padding([.horizontal, .top], 12)
-            HStack {
-                LaunchAtLoginToggle()
-                Toggle("Download app icons", isOn: Binding(get: { model.boardPrefs.downloadIcons }, set: { model.setDownloadIcons($0) }))
-                Spacer()
-            }
             .padding(12)
+        }
+    }
+
+    var body: some View {
+        @Bindable var model = model
+        TabView {
+            Tab("General", systemImage: "gearshape") { general }
+            Tab("Services", systemImage: "server.rack") { services }
+            Tab("Setup", systemImage: "wand.and.stars") { setup }
         }
         .frame(width: 600, height: 440)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.yaml]) { picked in
