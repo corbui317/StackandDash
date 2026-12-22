@@ -97,11 +97,11 @@ final class AppModel {
     }
 
     var sidebarItems: [SidebarItem] {
-        boardPrefs.sidebar.visible(kinds: Set(instances.map(\.kind)), hasServers: snapshot.board != nil)
+        boardPrefs.sidebar.visible(kinds: Set(instances.map(\.kind)), hasServers: snapshot.hasServers)
     }
 
     var hiddenSidebarItems: [SidebarItem] {
-        boardPrefs.sidebar.hidden(kinds: Set(instances.map(\.kind)), hasServers: snapshot.board != nil)
+        boardPrefs.sidebar.hidden(kinds: Set(instances.map(\.kind)), hasServers: snapshot.hasServers)
     }
 
     func changeSidebar(_ change: (inout SidebarLayout) -> Void) {
