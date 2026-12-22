@@ -144,12 +144,9 @@ extension Snapshot {
             servers.append((c.serverID, c.serverID.split(separator: "/").last.map(String.init) ?? c.serverID, nil, true))
         }
 
-        let komodoSources = Set(instances.filter { $0.kind == .komodo }.map(\.id))
         func restartTarget(_ c: TopologyData.Container) -> Board.RestartTarget? {
-            guard komodoSources.contains(c.source) else { return nil }
-            let prefix = c.source.uuidString + "/"
-            let server = c.serverID.hasPrefix(prefix) ? String(c.serverID.dropFirst(prefix.count)) : c.serverID
-            return .init(instance: c.source, action: .restartContainer(server: server, name: c.name))
+            guard let action = instances.first(where: { $0.id == c.source })?.restartAction(for: c) else { return nil }
+            return .init(instance: c.source, action: action)
         }
         let (claimed, unattached) = Self.link(apps, in: topology, hostOf: { id in servers.first { $0.0 == id }?.2 })
 

@@ -37,6 +37,8 @@ public struct TopologyData: Codable, Equatable, Sendable {
         /// Compose project name; nil when the container isn't part of one.
         public var stack: String?
         public var ports: [Port]
+        /// Only Komodo reports this; nil from other sources and in older saved files.
+        public var updateAvailable: Bool?
         public var isRunning: Bool { state == "running" }
     }
 }
@@ -61,6 +63,42 @@ extension Snapshot {
 
     /// Whether the sidebar has machines to list under Servers.
     public var hasServers: Bool { topology?.servers.isEmpty == false }
+}
+
+/// A row on the Containers page.
+public struct ListedContainer: Identifiable, Sendable {
+    public var container: TopologyData.Container
+    /// Which machine it is on; nil when the source has only one.
+    public var server: String?
+    /// nil when the source can't restart it.
+    public var restart: Action?
+    public var id: String { container.id }
+}
+
+extension InstanceSnapshot {
+    public var listedContainers: [ListedContainer] {
+        guard let topology = data?.topology else { return [] }
+        let names = topology.servers.count > 1 ? Dictionary(topology.servers.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }) : [:]
+        return topology.containers.sorted { $0.name < $1.name }.map {
+            ListedContainer(container: $0, server: names[$0.serverID], restart: restartAction(for: $0))
+        }
+    }
+
+    /// Only Komodo restarts containers. It knows its server by its own id, without the source prefix.
+    func restartAction(for c: TopologyData.Container) -> Action? {
+        guard kind == .komodo else { return nil }
+        let prefix = "\(id)/"
+        let server = c.serverID.hasPrefix(prefix) ? String(c.serverID.dropFirst(prefix.count)) : c.serverID
+        return .restartContainer(server: server, name: c.name)
+    }
+}
+
+extension Snapshot {
+    /// The instances whose containers the Containers page lists, all of them, not only the source the board prefers.
+    public var containerSources: [InstanceSnapshot] { instances.filter { AppKind.topologySources.contains($0.kind) } }
+
+    /// Sources that failed and have never answered, so there is nothing of theirs to lay out.
+    public var unansweredSources: [InstanceSnapshot] { containerSources.filter { $0.data == nil && $0.error != nil } }
 }
 
 extension AppKind {

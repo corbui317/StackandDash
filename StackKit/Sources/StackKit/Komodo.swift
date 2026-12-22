@@ -2,23 +2,12 @@ import Foundation
 
 public struct KomodoData: Codable, Equatable, Sendable {
     public var stacks: [Stack]
-    public var containers: [Container]
 
     public struct Stack: Codable, Equatable, Identifiable, Sendable {
         public var id: String
         public var name: String
         public var state: String
         public var updateAvailable: Bool
-    }
-
-    public struct Container: Codable, Equatable, Identifiable, Sendable {
-        public var server: String
-        public var name: String
-        public var image: String
-        public var state: String
-        public var status: String
-        public var updateAvailable: Bool
-        public var id: String { "\(server)/\(name)" }
     }
 }
 
@@ -83,20 +72,15 @@ struct Komodo: Integration {
         let containers = try await containerList
         // shortcut: a failed ListServers only costs the server names (ids are shown instead), upgrade if Komodo versions differ here.
         let servers = await serverList ?? []
-        let topology = Self.topology(servers: servers, containers: containers, source: client.instance)
         let outdated = Set(stacks.flatMap { $0.info.services ?? [] }.filter { $0.update_available == true }.compactMap(\.image))
         return IntegrationData(komodo: KomodoData(
             stacks: stacks.map { s in
                 .init(id: s.id, name: s.name, state: s.info.state ?? "unknown",
                       updateAvailable: (s.info.services ?? []).contains { $0.update_available == true })
-            },
-            containers: containers.map { c in
-                .init(server: c.server_id ?? "", name: c.name, image: c.image ?? "", state: c.state ?? "unknown",
-                      status: c.status ?? "", updateAvailable: c.image.map(outdated.contains) ?? false)
-            }.sorted { $0.name < $1.name }), topology: topology)
+            }), topology: Self.topology(servers: servers, containers: containers, source: client.instance, outdated: outdated))
     }
 
-    static func topology(servers: [ServerItem], containers: [ContainerItem], source: Instance) -> TopologyData {
+    static func topology(servers: [ServerItem], containers: [ContainerItem], source: Instance, outdated: Set<String> = []) -> TopologyData {
         let managerHost = source.baseURL.host
         func key(_ raw: String) -> String { "\(source.id)/\(raw)" }
         return TopologyData(
@@ -109,7 +93,8 @@ struct Komodo: Integration {
                 .init(id: key("\(c.server_id ?? "")/\(c.name)"), source: source.id, serverID: key(c.server_id ?? ""), name: c.name,
                       image: c.image ?? "", state: c.state ?? "unknown", status: c.status ?? "",
                       stack: c.labels?["com.docker.compose.project"],
-                      ports: (c.ports ?? []).compactMap { p in p.PrivatePort.map { .init(privatePort: $0, publicPort: p.PublicPort) } })
+                      ports: (c.ports ?? []).compactMap { p in p.PrivatePort.map { .init(privatePort: $0, publicPort: p.PublicPort) } },
+                      updateAvailable: c.image.map(outdated.contains) ?? false)
             })
     }
 

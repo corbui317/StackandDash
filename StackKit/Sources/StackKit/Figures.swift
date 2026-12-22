@@ -44,9 +44,8 @@ extension InstanceSnapshot {
             guard let arr = data.arr else { return [] }
             return [.count("Queue", arr.queue.count), Figure(label: "Health", value: Double(arr.health.count), total: nil, style: .warnings)]
         case .komodo:
-            guard let k = data.komodo else { return [] }
-            let running = k.containers.filter { $0.state == "running" }.count
-            return [.count("Running", running, of: k.containers.count), .count("Updates", k.containers.filter(\.updateAvailable).count)]
+            guard let containers = data.topology?.containers else { return [] }
+            return [.count("Running", containers.filter(\.isRunning).count, of: containers.count), .count("Updates", containers.filter { $0.updateAvailable == true }.count)]
         case .plex:
             guard let p = data.plex else { return [] }
             return [.count("Streams", p.streams.count), .count("Libraries", p.libraries.count)]
