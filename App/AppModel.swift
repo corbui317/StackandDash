@@ -8,15 +8,11 @@ final class AppModel {
     private(set) var snapshot: Snapshot
     var errorMessage: String?
     private(set) var boardPrefs = BoardPrefs()
-    /// The page a card opened over the board; the board stays underneath so Back returns to the same spot.
-    var detail: Page?
     /// What the board shows; chosen in the toolbar.
     var filter = BoardFilter.all
-    /// A server or stack the board should scroll to.
-    var boardTarget: String?
     var actionError: String?
-    /// The sidebar's selection.
-    var destination: Destination? = .page(.board)
+    /// Which board spot or page is on screen.
+    var navigation = Navigation()
     var windowOpen = false {
         didSet { if windowOpen != oldValue { startPolling() } }
     }
@@ -69,31 +65,9 @@ final class AppModel {
         guard state == .finished || boardPrefs.setup == nil else { return }
         boardPrefs.setup = state
         if state == .finished {
-            detail = nil
-            destination = .page(.board)
+            navigation = Navigation()
         }
         try? store.saveBoardPrefs(boardPrefs)
-    }
-
-    /// Opens a page from a board card. The sidebar selects nothing, so that clicking Board there is a change it notices.
-    func open(_ page: Page) {
-        detail = page
-        destination = nil
-    }
-
-    func closeDetail() {
-        detail = nil
-        destination = .page(.board)
-    }
-
-    /// Goes back to the board if the selected item has left the sidebar: removed, reset, or its app deleted.
-    func dropHiddenSelection() {
-        let item: SidebarItem? = switch destination {
-        case .page(let page): page.item
-        case .server, .stack: .servers
-        case nil: nil
-        }
-        if let item, !sidebarItems.contains(item) { destination = .page(.board) }
     }
 
     var sidebarItems: [SidebarItem] {

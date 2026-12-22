@@ -37,9 +37,9 @@ struct BoardView: View {
             }
         }
         .sheet(item: $adding) { DraftReviewSheet(review: $0) }
-        .onChange(of: model.boardTarget) { _, target in
+        .onChange(of: model.navigation.scrollTarget) { _, target in
             guard let target else { return }
-            model.boardTarget = nil
+            model.navigation.scrolled()
             model.reveal(target)
             // Let the rows that just opened lay out before scrolling to one.
             Task {

@@ -1,27 +1,30 @@
 import StackKit
 import SwiftUI
 
-enum Page: String, CaseIterable, Identifiable {
-    case board = "Board"
-    case downloads = "Downloads"
-    case calendar = "Calendar"
-    case libraryHealth = "Missing & Health"
-    case containers = "Containers"
-    case plex = "Streams"
-    case indexers = "Indexers"
-    case requests = "Requests"
-    case history = "Watch History"
-    case system = "System"
+extension SidebarItem {
+    var title: String {
+        switch self {
+        case .servers: "Servers"
+        case .downloads: "Downloads"
+        case .calendar: "Calendar"
+        case .libraryHealth: "Missing & Health"
+        case .containers: "Containers"
+        case .streams: "Streams"
+        case .indexers: "Indexers"
+        case .requests: "Requests"
+        case .history: "Watch History"
+        case .system: "System"
+        }
+    }
 
-    var id: String { rawValue }
     var symbol: String {
         switch self {
-        case .board: "square.grid.2x2"
+        case .servers: "server.rack"
         case .downloads: "arrow.down.circle"
         case .calendar: "calendar"
         case .libraryHealth: "stethoscope"
         case .containers: "shippingbox"
-        case .plex: "play.tv"
+        case .streams: "play.tv"
         case .indexers: "magnifyingglass"
         case .requests: "tray.and.arrow.down"
         case .history: "clock.arrow.circlepath"
@@ -30,59 +33,11 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
-extension SidebarItem {
-    /// The page this item opens; nil for the Servers group.
-    var page: Page? {
-        switch self {
-        case .servers: nil
-        case .downloads: .downloads
-        case .calendar: .calendar
-        case .libraryHealth: .libraryHealth
-        case .containers: .containers
-        case .streams: .plex
-        case .indexers: .indexers
-        case .requests: .requests
-        case .history: .history
-        case .system: .system
-        }
-    }
-
-    var title: String { page?.rawValue ?? "Servers" }
-    var symbol: String { page?.symbol ?? "server.rack" }
-}
-
-extension Page {
-    var item: SidebarItem? { SidebarItem.allCases.first { $0.page == self } }
-
-    /// Where a card on the board leads.
-    init?(kind: AppKind?) {
-        switch kind {
-        case .radarr, .sonarr: self = .downloads
-        case .prowlarr: self = .indexers
-        case .komodo, .portainer, .docker: self = .containers
-        case .plex: self = .plex
-        case .seerr: self = .requests
-        case .tautulli: self = .history
-        case .glances: self = .system
-        case nil: return nil
-        }
-    }
-}
-
-enum Destination: Hashable {
-    case server(String), stack(String), page(Page)
-}
-
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
-    /// The page on screen, or nil when it is the board.
-    private var page: Page? {
-        if let d = model.detail { return d }
-        if case .page(let p)? = model.destination, p != .board { return p }
-        return nil
-    }
+    private var page: SidebarItem? { model.navigation.page }
 
     var body: some View {
         NavigationSplitView {
@@ -110,11 +65,11 @@ struct RootView: View {
                     }
                 }
             }
-            .navigationTitle((page ?? .board).rawValue)
+            .navigationTitle(page?.title ?? "Board")
             .toolbar {
-                if model.detail != nil {
+                if model.navigation.canGoBack {
                     ToolbarItem(placement: .navigation) {
-                        Button("Board", systemImage: "chevron.backward") { model.closeDetail() }
+                        Button("Board", systemImage: "chevron.backward") { model.navigation.back() }
                     }
                 }
                 if page == nil {
@@ -145,9 +100,10 @@ struct RootView: View {
     }
 
     private var sidebar: some View {
-        @Bindable var model = model
-        return List(selection: $model.destination) {
-            Label(Page.board.rawValue, systemImage: Page.board.symbol).tag(Destination.page(.board))
+        // Keyboard selection and clicks on another row come through here; `jumpRow` also covers a click on the selected one.
+        let selection = Binding(get: { model.navigation.selection }, set: { if let place = $0 { model.navigation.select(place) } })
+        return List(selection: selection) {
+            Label("Board", systemImage: "square.grid.2x2").tag(Navigation.Place.board)
             // Neighbouring pages share one "Apps" section, wherever the user put the Servers group.
             let groups = sidebarGroups
             ForEach(groups, id: \.self) { group in
@@ -157,24 +113,14 @@ struct RootView: View {
                 } else {
                     Section(group == groups.first { $0 != [.servers] } ? "Apps" : "") {
                         ForEach(group) { item in
-                            if let page = item.page {
-                                Label(item.title, systemImage: item.symbol).tag(Destination.page(page))
-                                    .contextMenu { removeButton(item) }
-                            }
+                            Label(item.title, systemImage: item.symbol).tag(Navigation.Place.page(item))
+                                .contextMenu { removeButton(item) }
                         }
                     }
                 }
             }
         }
-        .onChange(of: model.sidebarItems, initial: true) { model.dropHiddenSelection() }
-        .onChange(of: model.destination) { _, new in
-            // Nil is a card opening its page.
-            if new != nil { model.detail = nil }
-            switch new {
-            case .server(let id), .stack(let id): model.boardTarget = id
-            default: break
-            }
-        }
+        .onChange(of: model.sidebarItems, initial: true) { model.navigation.sidebarChanged(model.sidebarItems) }
     }
 
     private var sidebarGroups: [[SidebarItem]] {
@@ -190,13 +136,10 @@ struct RootView: View {
     @ViewBuilder private var servers: some View {
         if let board = model.snapshot.board {
             ForEach(board.sections) { server in
-                Label(server.name, systemImage: server.online ? "server.rack" : "exclamationmark.triangle.fill")
-                    .tag(Destination.server(server.id))
+                jumpRow(Label(server.name, systemImage: server.online ? "server.rack" : "exclamationmark.triangle.fill"), to: .server(server.id))
                     .contextMenu { removeButton(.servers) }
                 ForEach(server.stacks) { stack in
-                    Label(stack.name, systemImage: "square.stack.3d.up")
-                        .padding(.leading, 14)
-                        .tag(Destination.stack(stack.id))
+                    jumpRow(Label(stack.name, systemImage: "square.stack.3d.up").padding(.leading, 14), to: .stack(stack.id))
                         .contextMenu { removeButton(.servers) }
                 }
             }
@@ -205,22 +148,31 @@ struct RootView: View {
         }
     }
 
+    /// A server or stack row. A List reports no change when the selected row is clicked again, so the click is also read
+    /// directly, across the row's whole width.
+    private func jumpRow(_ row: some View, to place: Navigation.Place) -> some View {
+        row.frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .simultaneousGesture(TapGesture().onEnded { model.navigation.select(place) })
+            .tag(place)
+    }
+
     private func removeButton(_ item: SidebarItem) -> some View {
         Button("Remove from Sidebar") { model.changeSidebar { $0.remove(item) } }
     }
 
-    @ViewBuilder private func pageView(_ page: Page) -> some View {
+    @ViewBuilder private func pageView(_ page: SidebarItem) -> some View {
         switch page {
-                        case .board: BoardView()
-                        case .downloads: DownloadsView()
-                        case .calendar: CalendarView()
-                        case .libraryHealth: LibraryHealthView()
-                        case .containers: KomodoView()
-                        case .plex: PlexView()
-                        case .indexers: ProwlarrView()
-                        case .requests: RequestsView()
-                        case .history: TautulliView()
-                        case .system: GlancesView()
+        case .servers: EmptyView() // A group in the sidebar, never a page.
+        case .downloads: DownloadsView()
+        case .calendar: CalendarView()
+        case .libraryHealth: LibraryHealthView()
+        case .containers: KomodoView()
+        case .streams: PlexView()
+        case .indexers: ProwlarrView()
+        case .requests: RequestsView()
+        case .history: TautulliView()
+        case .system: GlancesView()
         }
     }
 }
