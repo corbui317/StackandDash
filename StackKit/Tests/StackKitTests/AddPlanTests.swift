@@ -7,6 +7,12 @@ struct AddPlanTests {
         DraftInstance(instance: Instance(name: name, kind: kind, baseURL: URL(string: url)!), secret: secret)
     }
 
+    func found(_ url: String, name: String = "radarr", secret: String = "k") -> DraftInstance {
+        var draft = draft(url, name: name, secret: secret)
+        draft.fromContainer = true
+        return draft
+    }
+
     func plan(_ drafts: [DraftInstance]) -> AddPlan {
         var plan = AddPlan()
         plan.add(drafts, existing: [])
@@ -30,7 +36,7 @@ struct AddPlanTests {
     /// A found container has no base path, so it must not be taken for a second app.
     @Test func aConfiguredAppBehindABasePathIsAlreadyAdded() {
         let existing = [radarr(url: "http://nas.local:7878/radarr")]
-        #expect(plan([draft("http://nas.local:7878")]).toSave(existing: existing).isEmpty)
+        #expect(plan([found("http://nas.local:7878")]).toSave(existing: existing).isEmpty)
     }
 
     @Test func aKnownKindAtANewAddressIsANewInstance() {
@@ -71,7 +77,7 @@ struct AddPlanTests {
     }
 
     @Test func whatIsTypedByHandReplacesWhatWasFound() {
-        var plan = plan([draft("http://nas.local:7878", secret: "")])
+        var plan = plan([found("http://nas.local:7878", secret: "")])
         let id = plan.picks[0].id
         var typed = draft("https://NAS.local:7878/movies", name: "Films")
         typed.instance.readOnly = true
@@ -103,6 +109,19 @@ struct AddPlanTests {
     @Test func appsBehindDifferentBasePathsAreDifferentApps() {
         let plan = plan([draft("http://nas.local/radarr"), draft("http://nas.local/radarr4k")])
         #expect(plan.picks.count == 2)
+    }
+
+    @Test(arguments: [("https://media", "https://media/radarr4k"), ("https://media/radarr4k", "https://media")])
+    func anAppAtTheRootAndOneBehindAPathAreDifferentApps(configured: String, new: String) {
+        let existing = [radarr(url: configured)]
+        #expect(plan([draft(new)]).toSave(existing: existing).count == 1)
+        #expect(plan([draft(configured), draft(new)]).picks.count == 2)
+    }
+
+    @Test func importedPathsStayApartAfterTheContainerWasFound() {
+        var plan = plan([found("http://nas.local:7878", secret: "")])
+        plan.add([draft("http://nas.local:7878/radarr"), draft("http://nas.local:7878/radarr4k")], existing: [], select: true)
+        #expect(plan.picks.map(\.draft.instance.baseURL.path) == ["/radarr", "/radarr4k"])
     }
 
     @Test func aLaterFindWithNoKeyKeepsTheKeyAlreadyEntered() {

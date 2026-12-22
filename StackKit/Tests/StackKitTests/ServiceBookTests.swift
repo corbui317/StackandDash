@@ -53,15 +53,15 @@ struct ServiceBookTests {
         let book = try loaded([DraftInstance(instance: a, secret: "ka"), DraftInstance(instance: b, secret: "kb")])
         #expect(book.instances == [a, b])
         #expect(try store.loadInstances() == [a, b])
-        #expect(try book.key(for: b.id) == "kb")
+        #expect(try book.key(for: b) == "kb")
     }
 
     @Test func noStoredKeyIsAnEmptyKeyButAFailedReadIsAnError() throws {
         let a = radarr()
         let book = try loaded()
-        #expect(try book.key(for: a.id) == "")
+        #expect(try book.key(for: a) == "")
         secrets.failRead = true
-        #expect(throws: KeyUnreadable.self) { try book.key(for: a.id) }
+        #expect(throws: KeyUnreadable.self) { try book.key(for: a) }
     }
 
     @Test func refreshKeysNameTheUnreadableServices() throws {
@@ -70,6 +70,26 @@ struct ServiceBookTests {
         secrets.failRead = true
         #expect(book.keys().keys == [:])
         #expect(book.keys().unreadable == [a.id])
+    }
+
+    @Test func aKindWithoutSignInNeverTouchesTheKeychain() throws {
+        let docker = Instance(name: "nas", kind: .docker, baseURL: URL(string: "http://nas.local:2375")!)
+        secrets.failRead = true
+        secrets.failWrite = docker.id
+        secrets.failDelete = true
+        var book = try loaded([DraftInstance(instance: docker, secret: "")])
+        #expect(try book.key(for: docker) == "")
+        #expect(book.keys().unreadable == [])
+        try book.delete(docker.id)
+        #expect(book.instances == [])
+    }
+
+    /// Glances may have a password, so not knowing is an error.
+    @Test func aKindWithAnOptionalKeyStillReportsAFailedRead() throws {
+        let glances = Instance(name: "g", kind: .glances, baseURL: URL(string: "http://nas.local:61208")!)
+        let book = try loaded()
+        secrets.failRead = true
+        #expect(throws: KeyUnreadable.self) { try book.key(for: glances) }
     }
 
     @Test(arguments: ["", "\n"]) func aKeyThatCannotBeReadIsNotReplacedByABlankOne(blank: String) throws {

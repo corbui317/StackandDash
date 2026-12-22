@@ -5,7 +5,14 @@ import Yams
 public struct DraftInstance: Identifiable, Equatable, Sendable {
     public var instance: Instance
     public var secret: String
+    /// The address was worked out from a container, so its path is a guess.
+    var fromContainer = false
     public var id: UUID { instance.id }
+    var service: ServiceAddress {
+        var service = instance.service
+        if fromContainer { service.path = nil }
+        return service
+    }
 
     public init(instance: Instance, secret: String) {
         self.instance = instance

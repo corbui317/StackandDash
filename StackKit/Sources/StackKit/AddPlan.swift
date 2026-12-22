@@ -15,7 +15,7 @@ public struct AddPlan: Sendable {
     public init() {}
 
     public func isAdded(_ pick: Pick, existing: [Instance]) -> Bool {
-        existing.contains { $0.id == pick.id || $0.service.matches(pick.draft.instance.service) }
+        existing.contains { $0.id == pick.id || $0.service.matches(pick.draft.service) }
     }
 
     /// A configured kind turning up somewhere new, like a second Radarr.
@@ -41,16 +41,20 @@ public struct AddPlan: Sendable {
     public mutating func add(_ drafts: [DraftInstance], existing: [Instance], select: Bool = false, byHand: Bool = false) -> [String] {
         var known: [String] = []
         for draft in drafts {
-            let service = draft.instance.service
+            let service = draft.service
             if existing.contains(where: { $0.service.matches(service) }) { known.append(draft.instance.name) }
-            if let i = picks.firstIndex(where: { $0.draft.instance.service.matches(service) }) {
+            if let i = picks.firstIndex(where: { $0.draft.service.matches(service) }) {
                 if select || byHand { picks[i].selected = true }
                 if byHand {
                     var typed = draft.instance
                     typed.id = picks[i].id
                     typed.certPin = typed.certPin ?? picks[i].draft.instance.certPin
                     picks[i].draft.instance = typed
+                } else if picks[i].draft.fromContainer && !draft.fromContainer {
+                    // A written address knows the path; without it a second app on this port would be lost.
+                    picks[i].draft.instance.baseURL = draft.instance.baseURL
                 }
+                if !draft.fromContainer { picks[i].draft.fromContainer = false }
                 if draft.secret.contains(where: { !$0.isWhitespace }) {
                     picks[i].draft.secret = draft.secret
                     if let pin = draft.instance.certPin { picks[i].draft.instance.certPin = pin }

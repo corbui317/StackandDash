@@ -42,9 +42,11 @@ public struct ServiceBook: Sendable {
     }
 
     /// Empty for a service with no stored key; throws `KeyUnreadable` when the read itself fails.
-    public func key(for id: UUID) throws -> String {
+    /// A kind that signs in with nothing has no key, so a locked Keychain can't get in its way.
+    public func key(for instance: Instance) throws -> String {
+        guard !instance.kind.signInFields.isEmpty else { return "" }
         do {
-            return try secrets.secret(for: id) ?? ""
+            return try secrets.secret(for: instance.id) ?? ""
         } catch {
             throw KeyUnreadable(reason: error.localizedDescription)
         }
@@ -55,7 +57,7 @@ public struct ServiceBook: Sendable {
         var keys: [UUID: String] = [:]
         var unreadable: Set<UUID> = []
         for instance in instances {
-            do { keys[instance.id] = try key(for: instance.id) } catch { unreadable.insert(instance.id) }
+            do { keys[instance.id] = try key(for: instance) } catch { unreadable.insert(instance.id) }
         }
         return (keys, unreadable)
     }
@@ -71,6 +73,7 @@ public struct ServiceBook: Sendable {
             for draft in drafts {
                 let id = draft.instance.id
                 if let i = updated.firstIndex(where: { $0.id == id }) { updated[i] = draft.instance } else { updated.append(draft.instance) }
+                if draft.instance.kind.signInFields.isEmpty { continue }
                 let blank = draft.secret.allSatisfy(\.isWhitespace)
                 if blank, keyUnread.contains(id) { continue }
                 do {
@@ -95,9 +98,11 @@ public struct ServiceBook: Sendable {
     public mutating func delete(_ id: UUID) throws {
         guard !blocked else { throw Blocked() }
         let updated = instances.filter { $0.id != id }
+        let keyless = instances.contains { $0.id == id && $0.kind.signInFields.isEmpty }
         try store.saveInstances(updated)
         do {
-            try secrets.deleteSecret(for: id)
+            // Earlier versions stored a blank key for these too; clearing it is only tidying up.
+            if keyless { try? secrets.deleteSecret(for: id) } else { try secrets.deleteSecret(for: id) }
         } catch {
             // If the list can't be put back either, memory follows the disk.
             do { try store.saveInstances(instances) } catch { instances = updated }

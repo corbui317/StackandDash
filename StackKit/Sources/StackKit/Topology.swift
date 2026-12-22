@@ -61,8 +61,9 @@ extension Snapshot {
         return nil
     }
 
-    /// Whether the sidebar has machines to list under Servers.
-    public var hasServers: Bool { topology?.servers.isEmpty == false }
+    /// Whether the sidebar has machines to list under Servers. Containers count: the board makes a section
+    /// for their server even when the source couldn't list its servers.
+    public var hasServers: Bool { topology.map { !$0.servers.isEmpty || !$0.containers.isEmpty } ?? false }
 }
 
 /// A row on the Containers page.

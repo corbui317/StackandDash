@@ -17,6 +17,17 @@ struct NavigationTests {
         #expect(snapshot.hasServers)
     }
 
+    @Test func containersAloneShowTheGroupWhenServersCannotBeListed() async {
+        let komodo = Instance(name: "Komodo", kind: .komodo, baseURL: URL(string: "http://nas.local:9120")!)
+        let t = FakeTransport()
+        t.on("ListStacks", json: "[]")
+        t.on("ListServers", status: 500, json: "")
+        t.on("ListAllDockerContainers", json: #"[{"server_id":"s","name":"web","image":"ghost:5"}]"#)
+        let snapshot = await Engine(transport: t).refresh([komodo], secrets: [:]).snapshot
+        #expect(snapshot.board?.sections.contains { $0.id == "\(komodo.id)/s" } == true)
+        #expect(snapshot.hasServers)
+    }
+
     @Test func aPageOpenedFromACardGoesBack() {
         var navigation = Navigation()
         navigation.open(.downloads)
