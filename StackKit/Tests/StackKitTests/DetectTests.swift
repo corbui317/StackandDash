@@ -87,7 +87,7 @@ struct DetectTests {
         let t = FakeTransport()
         t.on("ListServers", status: 500, json: "")
         t.on("ListAllDockerContainers", fixture: "komodo-containers.json")
-        let result = await Engine(transport: t).detect(.komodo, at: URL(string: "http://nas.local:9120")!, secret: "k\ns")
+        let result = await Engine(transport: t).detect(.komodo, at: URL(string: "http://nas.local:9120")!, secret: "key\nsecret")
         #expect(result == .failure("The server answered with HTTP 500."))
     }
 

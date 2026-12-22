@@ -19,17 +19,10 @@ extension Snapshot {
         return topology.containers.compactMap { c in
             let id = "\(c.serverID)/\(c.name)"
             guard claimed[c.id] == nil, !dismissed.contains(id), let server = hosts[c.serverID], let host = server.host,
-                  let match = Detector.match(image: c.image) else { return nil }
-            let port = c.ports.first { $0.privatePort == match.port && $0.publicPort != nil }?.publicPort ?? match.port
+                  let draft = Detector.draft(for: c, host: host) else { return nil }
             // Already configured by hand, just not linkable to this container.
-            if apps.contains(where: { $0.kind == match.kind && $0.host.lowercased() == host.lowercased() && $0.port == port }) { return nil }
-            var parts = URLComponents()
-            parts.scheme = "http"
-            parts.host = host
-            parts.port = port
-            guard let url = parts.url else { return nil }
-            return Suggestion(id: id, server: server.name,
-                              draft: DraftInstance(instance: Instance(name: c.name, kind: match.kind, baseURL: url), secret: ""))
+            if apps.contains(where: { $0.kind == draft.instance.kind && $0.host.lowercased() == host.lowercased() && $0.port == draft.instance.baseURL.port }) { return nil }
+            return Suggestion(id: id, server: server.name, draft: draft)
         }.sorted { $0.draft.instance.name.localizedCaseInsensitiveCompare($1.draft.instance.name) == .orderedAscending }
     }
 }

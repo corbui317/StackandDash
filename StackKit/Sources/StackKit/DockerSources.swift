@@ -40,7 +40,7 @@ struct DockerEngine: Integration {
 struct Portainer: Integration {
     struct Environment: Decodable {
         var Id: Int
-        var Name: String
+        var Name: String?
         var URL: String?
         var PublicURL: String?
         var Status: Int?
@@ -60,7 +60,7 @@ struct Portainer: Integration {
             let up = env.Status.map { $0 == 1 } ?? true
             let address = [env.PublicURL, env.URL].compactMap { $0 }.first { !$0.isEmpty }
             data.servers.append(.init(
-                id: serverID, source: instance.id, name: env.Name,
+                id: serverID, source: instance.id, name: env.Name ?? "Environment \(env.Id)",
                 host: address == nil ? instance.baseURL.host : Detector.host(of: address, manager: instance.baseURL.host, sameMachine: []), online: up))
             // A down environment has nothing to ask.
             guard up else { continue }
