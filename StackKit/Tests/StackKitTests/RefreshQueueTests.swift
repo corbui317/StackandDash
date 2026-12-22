@@ -56,7 +56,7 @@ struct RefreshQueueTests {
             #expect(await call.value.snapshot.instances.map(\.name) == apps.map(\.name))
         }
         // One for the running refresh and one per app for the single refresh after it.
-        #expect(t.requests.filter { $0.url!.path == "/api/v3/system/status" }.count == 9)
+        #expect(t.requests.filter { $0.url!.path == "/api/v3/queue" }.count == 9)
     }
 
     @Test(.timeLimit(.minutes(1))) func joinedCallersDoNotRepeatAlerts() async {
