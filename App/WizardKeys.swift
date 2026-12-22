@@ -4,7 +4,7 @@ import SwiftUI
 /// The "Add keys" step: a card per app to be added, plus the other two ways of adding apps.
 struct WizardKeys: View {
     @Environment(AppModel.self) private var model
-    @Binding var plan: WizardPlan
+    @Binding var plan: AddPlan
     @State private var byHand: Instance?
     @State private var picking = false
     @State private var note: String?
@@ -34,15 +34,15 @@ struct WizardKeys: View {
             }
         }
         .sheet(item: $byHand) { instance in
-            InstanceEditor(instance: instance) { add([$0]) }
+            InstanceEditor(instance: instance) { add([$0], byHand: true) }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.yaml]) { picked in
             if let result = model.readHomepage(picked) { add(result.drafts, skipped: result.skipped) }
         }
     }
 
-    private func add(_ drafts: [DraftInstance], skipped: [String] = []) {
-        let known = plan.add(drafts, existing: model.instances, select: true)
+    private func add(_ drafts: [DraftInstance], skipped: [String] = [], byHand: Bool = false) {
+        let known = plan.add(drafts, existing: model.instances, select: true, byHand: byHand)
         var lines: [String] = []
         if !known.isEmpty { lines.append("Already added: \(known.joined(separator: ", "))") }
         if !skipped.isEmpty { lines.append("Skipped: \(skipped.joined(separator: ", "))") }

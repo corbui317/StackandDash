@@ -41,7 +41,7 @@ private struct SetupWizard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var step = SetupStep.welcome
-    @State private var plan = WizardPlan()
+    @State private var plan = AddPlan()
     @State private var detection = Detection()
 
     var body: some View {
@@ -182,10 +182,7 @@ private struct SetupWizard: View {
             }
         case .keys:
             // Only what isn't configured yet, so Back and Continue never adds or overwrites.
-            for draft in plan.toSave(existing: model.instances) {
-                guard model.save(draft.instance, secret: draft.secret) else { return }
-            }
-            move(1)
+            if model.add(plan.toSave(existing: model.instances)) { move(1) }
         case .done:
             model.endSetup(.finished)
             dismissWindow(id: "setup")

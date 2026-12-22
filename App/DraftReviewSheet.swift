@@ -3,8 +3,13 @@ import SwiftUI
 
 struct DraftReview: Identifiable {
     let id = UUID()
-    var drafts: [DraftInstance]
-    var skipped: [String] = []
+    var plan = AddPlan()
+    var skipped: [String]
+
+    init(drafts: [DraftInstance], skipped: [String] = []) {
+        plan.add(drafts, existing: [])
+        self.skipped = skipped
+    }
 }
 
 /// Lets the user check imported or detected services, fill in missing keys and pick which to add.
@@ -12,23 +17,13 @@ struct DraftReviewSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var review: DraftReview
-    @State private var excluded: Set<UUID> = []
 
     var body: some View {
         Form {
-            if review.drafts.isEmpty {
+            if review.plan.picks.isEmpty {
                 Text("No supported services were found.").foregroundStyle(.secondary)
             }
-            ForEach($review.drafts) { $draft in
-                Section {
-                    Toggle("Add \(draft.instance.kind.displayName)", isOn: Binding(
-                        get: { !excluded.contains(draft.id) },
-                        set: { if $0 { excluded.remove(draft.id) } else { excluded.insert(draft.id) } }))
-                    TextField("Name", text: $draft.instance.name)
-                    LabeledContent("Address", value: draft.instance.baseURL.absoluteString)
-                    SecretFields(kind: draft.instance.kind, secret: $draft.secret)
-                }
-            }
+            ForEach(review.plan.picks) { section($0) }
             if !review.skipped.isEmpty {
                 Section("Skipped") {
                     ForEach(Array(review.skipped.enumerated()), id: \.offset) { Text($0.element) }
@@ -41,10 +36,30 @@ struct DraftReviewSheet: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Add") {
-                    let chosen = review.drafts.filter { !excluded.contains($0.id) }
-                    if chosen.allSatisfy({ model.save($0.instance, secret: $0.secret) }) { dismiss() }
+                    if model.add(review.plan.toSave(existing: model.instances)) { dismiss() }
                 }
-                .disabled(review.drafts.allSatisfy { excluded.contains($0.id) })
+                .disabled(review.plan.toSave(existing: model.instances).isEmpty)
+            }
+        }
+    }
+
+    private func section(_ pick: AddPlan.Pick) -> some View {
+        let added = review.plan.isAdded(pick, existing: model.instances)
+        let draft = Binding(get: { pick.draft }, set: { review.plan.update($0) })
+        let kind = pick.draft.instance.kind
+        return Section {
+            Toggle(isOn: Binding(get: { pick.selected || added }, set: { review.plan.setSelected($0, pick.id) })) {
+                Text("Add \(kind.displayName)")
+                if added { Text("Already added") }
+            }
+            .disabled(added)
+            TextField("Name", text: draft.instance.name).disabled(added)
+            LabeledContent("Address", value: pick.draft.instance.baseURL.absoluteString)
+            if !added {
+                SecretFields(kind: kind, secret: draft.secret)
+                if pick.selected && !kind.canSignIn(with: pick.draft.secret) {
+                    Text("Not added until you enter its key.").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }

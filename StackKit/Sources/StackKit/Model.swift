@@ -61,6 +61,28 @@ public struct Instance: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// What makes two entries the same app: its kind and where it answers. The one definition, for adding apps and for suggesting them.
+struct ServiceAddress {
+    var kind: AppKind
+    var host: String
+    var port: Int
+    var path = ""
+
+    /// The scheme is left out: the port already tells http and https apart. A path on one side only still matches,
+    /// as an app found on a server has none even when it is set up behind one.
+    func matches(_ other: ServiceAddress) -> Bool {
+        kind == other.kind && host.lowercased() == other.host.lowercased() && port == other.port
+            && (path == other.path || path.isEmpty || other.path.isEmpty)
+    }
+}
+
+extension Instance {
+    var service: ServiceAddress {
+        ServiceAddress(kind: kind, host: baseURL.host ?? "", port: baseURL.port ?? (baseURL.scheme?.lowercased() == "https" ? 443 : 80),
+                       path: baseURL.path.split(separator: "/").joined(separator: "/"))
+    }
+}
+
 public enum Status: String, Codable, Sendable {
     case ok, slow, authFailed, unreachable
 
