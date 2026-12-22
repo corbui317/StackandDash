@@ -88,7 +88,7 @@ extension Board {
                 stack.tiles = stack.tiles.filter { tile in
                     switch filter {
                     case .all: !prefs.hiddenTiles.contains(tile.id) && (!tile.isInfrastructure || prefs.showInfrastructure.contains(stack.id))
-                    case .problems: tile.needsLook
+                    case .problems: tile.health != .green
                     case .hidden: prefs.hiddenTiles.contains(tile.id)
                     }
                 }

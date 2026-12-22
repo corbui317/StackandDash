@@ -3,7 +3,7 @@ import Foundation
 /// The home screen as data: a section per server, a row per stack, a tile per container. Pure, built from the snapshot.
 public struct Board: Equatable, Sendable {
     public var sections: [ServerSection]
-    /// Names of topology sources (Portainer, Docker) that are down; they have no card of their own.
+    /// Names of topology sources (Komodo, Portainer, Docker) that are down; they have no card of their own.
     public var downSources: [String] = []
 
     public struct ServerSection: Equatable, Identifiable, Sendable {
@@ -41,6 +41,8 @@ public struct Board: Equatable, Sendable {
         public var isApp: Bool { !cards.isEmpty }
         /// How to restart this container; nil unless a Komodo source manages it.
         public var restart: RestartTarget?
+        /// False when the machine it runs on may be off, so what it last reported can't be trusted.
+        var serverOnline = true
 
         /// Databases, caches, proxies and helpers: things a stack needs but nobody looks at. A configured app never counts.
         public var isInfrastructure: Bool {
@@ -55,8 +57,12 @@ public struct Board: Equatable, Sendable {
         public var deck: [Card] { cards.count > 1 ? [Card.all(cards)] + cards : cards }
         /// Any instance down, even one that isn't on top.
         public var anyProblem: Bool { cards.contains { $0.isDown } }
-        /// Stopped, or any instance down or unwell. The one test behind both the Problems filter and the menu bar.
-        public var needsLook: Bool { !isRunning || cards.contains { $0.isDown || $0.status != .ok } }
+        /// The one health rule, read by the Problems filter, the menu bar and the Stack widget.
+        /// Red when the server is offline, the container stopped or an instance down; yellow when an instance is unwell.
+        public var health: Health {
+            if !serverOnline || !isRunning || cards.contains(where: \.isDown) { return .red }
+            return cards.allSatisfy { $0.status == .ok } ? .green : .yellow
+        }
     }
 
     /// The Komodo instance that can restart a container, and what to ask it.
@@ -94,7 +100,10 @@ public struct Board: Equatable, Sendable {
     }
 
     /// Stopped containers and apps that are down or unwell, with where they live.
-    public var problems: [Problem] {
+    public var problems: [Problem] { problems(hiding: []) }
+
+    /// Hiding a tile silences it, except for an app that is down: that is an outage, and the menu bar dot stays red for it.
+    public func problems(hiding hidden: Set<String>) -> [Problem] {
         let sources = downSources.map { Problem(id: "source/\($0)", server: "", stack: "", name: $0, state: "is down") }
         return sources + sections.flatMap { section -> [Problem] in
             // A machine that may be off says nothing reliable about what runs on it.
@@ -104,13 +113,14 @@ public struct Board: Equatable, Sendable {
                     func problem(_ id: String, _ name: String, _ state: String) -> Problem {
                         Problem(id: id, server: section.name, stack: stack.name, name: name, state: state)
                     }
-                    if tile.isApp {
-                        return tile.cards.compactMap { card in
-                            card.isDown ? problem("\(tile.id)/\(card.id)", card.name, "is down")
-                                : card.status != .ok ? problem("\(tile.id)/\(card.id)", card.name, "needs attention") : nil
-                        }
+                    guard tile.health != .green else { return [] }
+                    let isHidden = hidden.contains(tile.id)
+                    let found = tile.cards.compactMap { card in
+                        card.isDown ? problem("\(tile.id)/\(card.id)", card.name, "is down")
+                            : card.status != .ok && !isHidden ? problem("\(tile.id)/\(card.id)", card.name, "needs attention") : nil
                     }
-                    return tile.isRunning ? [] : [problem(tile.id, tile.name, "is stopped")]
+                    if found.isEmpty && !tile.isRunning && !isHidden { return [problem(tile.id, tile.name, "is stopped")] }
+                    return found
                 }
             }
         }
@@ -154,7 +164,13 @@ extension Snapshot {
                     tiles: Board.Tile.decks(byStack[stack]!.map { Board.Tile($0, cards: claimed[$0.id] ?? [], restart: restartTarget($0)) }, in: "\(id)/\(stack)")
                         .sorted { order($0.name, $1.name) })
             }
-            return Board.ServerSection(id: id, name: name, host: host, online: online, stacks: stacks)
+            var section = Board.ServerSection(id: id, name: name, host: host, online: online, stacks: stacks)
+            if !online {
+                for s in section.stacks.indices {
+                    for t in section.stacks[s].tiles.indices { section.stacks[s].tiles[t].serverOnline = false }
+                }
+            }
+            return section
         }.sorted { order($0.name, $1.name) }
 
         if !unattached.isEmpty {
@@ -162,7 +178,7 @@ extension Snapshot {
             sections.append(.init(id: Board.otherID, name: "Other", host: nil, online: true,
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
-        let down = instances.filter { [.portainer, .docker].contains($0.kind) && $0.isDown }.map(\.name)
+        let down = instances.filter { AppKind.topologySources.contains($0.kind) && $0.isDown }.map(\.name)
         return Board(sections: sections, downSources: down)
     }
 }

@@ -40,18 +40,13 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Circle().fill(snapshot.health.color).frame(width: 9, height: 9)
-                Text(model.instances.isEmpty ? "No services yet" : snapshot.healthSummary).font(.headline)
+                Text(model.instances.isEmpty ? "No services yet" : snapshot.healthSummary(hiding: model.boardPrefs.hiddenTiles)).font(.headline)
             }
-            let problems = snapshot.board?.problems ?? []
-            let down = snapshot.instances.filter(\.isDown)
+            let problems = snapshot.menuProblems(hiding: model.boardPrefs.hiddenTiles)
             if !problems.isEmpty {
                 section("Problems") {
                     ForEach(problems.prefix(8)) { Text($0.line).foregroundStyle(.red).lineLimit(1) }
                     if problems.count > 8 { Text("and \(problems.count - 8) more").foregroundStyle(.secondary) }
-                }
-            } else if !down.isEmpty {
-                section("Down") {
-                    ForEach(down) { Text($0.name).foregroundStyle(.red) }
                 }
             }
             let streams = snapshot.streams

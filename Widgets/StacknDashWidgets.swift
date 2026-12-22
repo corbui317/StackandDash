@@ -92,6 +92,14 @@ private func color(_ instance: InstanceSnapshot) -> Color {
     return instance.status == .ok ? .green : .yellow
 }
 
+private func color(_ health: Health) -> Color {
+    switch health {
+    case .green: .green
+    case .yellow: .yellow
+    case .red: .red
+    }
+}
+
 struct HealthWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "health", provider: Provider()) { entry in
@@ -212,7 +220,7 @@ struct StackWidgetView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 6)], spacing: 6) {
                     ForEach(stack.tiles.prefix(family == .systemSmall ? 4 : family == .systemMedium ? 6 : 16)) { tile in
                         HStack(spacing: 5) {
-                            Circle().fill(tile.isRunning ? Color.green : Color.red).frame(width: 7, height: 7)
+                            Circle().fill(color(tile.health)).frame(width: 7, height: 7)
                             Text(tile.name).lineLimit(1).font(.caption2)
                             Spacer(minLength: 0)
                         }
