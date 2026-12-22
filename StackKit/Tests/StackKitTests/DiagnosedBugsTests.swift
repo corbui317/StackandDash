@@ -50,9 +50,8 @@ struct DiagnosedBugsTests {
         t.on("/api/endpoints/1/docker/containers/json", json: #"[{"Image":"ghost:5","Names":["/blog"],"State":"exited","Status":"Exited (0)"}]"#)
         let snap = await downAfterSuccess(portainer, t)
         #expect(snap.instances[0].isDown)
-        // Mirrors MenuBarView: the Problems list replaces the Down list whenever it is not empty.
-        let problems = snap.board?.problems ?? []
-        let lines = !problems.isEmpty ? problems.prefix(8).map(\.line) : snap.instances.filter(\.isDown).map(\.name)
+        // The menu bar shows the first eight of these.
+        let lines = snap.menuProblems(hiding: []).prefix(8).map(\.line)
         #expect(lines.first == "Portainer is down")
         #expect(lines.contains { $0.contains("local") })
     }

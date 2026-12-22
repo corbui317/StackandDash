@@ -206,22 +206,24 @@ struct BasicTile: View {
     let tile: Board.Tile
 
     var body: some View {
-        let tint: Color = tile.isRunning ? .green : .gray
+        // Running on an offline server is only what it last said, so it isn't shown as healthy.
+        let up = tile.health == .green
+        let tint: Color = up ? .green : .gray
         HStack(spacing: 10) {
             TileIcon(tile: tile, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tile.name).font(.headline).lineLimit(1)
-                Text(tile.isRunning ? "Running" : "Stopped").font(.caption).foregroundStyle(.secondary)
+                Text(up ? "Running" : tile.isRunning ? "Server offline" : "Stopped").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             Circle().fill(tint).frame(width: 8, height: 8)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(tint.opacity(tile.isRunning ? 0.06 : 0.0)), in: .rect(cornerRadius: 18))
-        .opacity(tile.isRunning ? 1 : 0.75)
+        .glassEffect(.regular.tint(tint.opacity(up ? 0.06 : 0.0)), in: .rect(cornerRadius: 18))
+        .opacity(up ? 1 : 0.75)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(tile.name), \(tile.isRunning ? "running" : "stopped")")
+        .accessibilityLabel("\(tile.name), \(up ? "running" : tile.isRunning ? "server offline" : "stopped")")
     }
 }
 
