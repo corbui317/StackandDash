@@ -22,7 +22,7 @@ jobs:
 
   mac:
     name: App, widgets and StackKit tests (macOS)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v5
       - run: swift test --package-path StackKit
