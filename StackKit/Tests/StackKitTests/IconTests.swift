@@ -66,9 +66,28 @@ struct IconTests {
         #expect(await s.icon(slug: "plex", download: true) == Data("PNG".utf8))
     }
 
+    @Test func replacingOrRemovingACustomIconDeletesTheOldFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let s = IconStore(directory: dir, transport: FakeTransport())
+        func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: dir.appendingPathComponent("icons").path) }
+        var chosen: String?
+        func replace(_ data: String?, stored: Bool = true) throws {
+            try s.replaceCustom(chosen, with: data.map { Data($0.utf8) }) { chosen = $0; return stored }
+        }
+        try replace("X")
+        try replace("Y")
+        #expect(try files() == [chosen])
+        #expect(chosen.flatMap(s.custom) == Data("Y".utf8))
+        // A choice that couldn't be stored leaves the old file for the saved one to point at.
+        try replace("Z", stored: false)
+        #expect(try files().count == 2)
+        try replace(nil)
+        #expect(try files().count == 1)
+    }
+
     @Test func aCustomIconIsKeptAndPrefsLoadWithoutTheNewFields() throws {
         let s = store(FakeTransport())
-        let name = try s.saveCustom(Data("X".utf8), for: "tile")
+        let name = try s.saveCustom(Data("X".utf8))
         #expect(s.custom(name) == Data("X".utf8))
         let old = try JSONDecoder().decode(BoardPrefs.self, from: Data("{}".utf8))
         #expect(old.downloadIcons)

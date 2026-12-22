@@ -26,8 +26,8 @@ public enum IconName {
             default: return kind.rawValue
             }
         }
-        let base = image.split(separator: "@")[safe: 0]?.split(separator: "/").last?.split(separator: ":").first.map(String.init) ?? ""
-        let slug = (base.isEmpty ? name : base).lowercased()
+        let base = Detector.imageName(image)
+        let slug = base.isEmpty ? name.lowercased() : base
         return known.contains(slug) ? slug : nil
     }
 
@@ -73,8 +73,16 @@ public final class IconStore: @unchecked Sendable {
         return data
     }
 
+    /// Swaps a tile's picked icon for another, or for none. `choose` stores the new name and says whether that worked;
+    /// only then is the old file deleted, so a saved choice never points at nothing.
+    public func replaceCustom(_ old: String?, with data: Data?, choose: (String?) -> Bool) throws {
+        let new = try data.map(saveCustom)
+        guard choose(new), let old, old.hasPrefix("custom-") else { return }
+        try? FileManager.default.removeItem(at: file(old))
+    }
+
     /// Keeps a copy of a file the user picked, so it keeps working after the sandbox grant ends. Returns the name to store.
-    public func saveCustom(_ data: Data, for tile: String) throws -> String {
+    func saveCustom(_ data: Data) throws -> String {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = "custom-\(UUID().uuidString)"
         try data.write(to: file(name), options: .atomic)
@@ -82,8 +90,4 @@ public final class IconStore: @unchecked Sendable {
     }
 
     public func custom(_ name: String) -> Data? { try? Data(contentsOf: file(name)) }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

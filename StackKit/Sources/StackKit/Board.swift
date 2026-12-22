@@ -47,7 +47,7 @@ public struct Board: Equatable, Sendable {
         /// Databases, caches, proxies and helpers: things a stack needs but nobody looks at. A configured app never counts.
         public var isInfrastructure: Bool {
             guard !isApp else { return false }
-            let base = image.split(separator: "/").last.map { $0.split(separator: ":").first.map(String.init) ?? "" }?.lowercased() ?? ""
+            let base = Detector.imageName(image)
             return Self.infrastructure.contains { base.hasPrefix($0) }
         }
         static let infrastructure = ["postgres", "mariadb", "mysql", "mongo", "redis", "valkey", "memcached", "traefik", "caddy",
@@ -133,7 +133,7 @@ public struct Board: Equatable, Sendable {
 extension Snapshot {
     /// nil when there is nothing to show: no topology source and no supported instance.
     public var board: Board? {
-        let apps = instances.filter { ![.portainer, .docker].contains($0.kind) }
+        let apps = instances.filter { !AppKind.cardless.contains($0.kind) }
         let topology = topology
         guard topology != nil || !apps.isEmpty else { return nil }
         func order(_ a: String, _ b: String) -> Bool { a.localizedCaseInsensitiveCompare(b) == .orderedAscending }
@@ -175,7 +175,7 @@ extension Snapshot {
             sections.append(.init(id: Board.otherID, name: "Other", host: nil, online: true,
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
-        let down = instances.filter { [.portainer, .docker].contains($0.kind) && $0.isDown }.map(\.name)
+        let down = instances.filter { AppKind.cardless.contains($0.kind) && $0.isDown }.map(\.name)
         return Board(sections: sections, downSources: down)
     }
 }

@@ -14,6 +14,8 @@ final class AppModel {
     }
     /// Set when board.json is unreadable and could not be moved aside.
     private var boardPrefsBlocked = false
+    /// Set while the latest choices are only in memory.
+    private var boardPrefsUnsaved = false
     /// What the board shows; chosen in the toolbar.
     var filter = BoardFilter.all
     var actionError: String?
@@ -84,12 +86,19 @@ final class AppModel {
 
     func setCustomIcon(_ data: Data, for tile: String) {
         do {
-            boardPrefs.customIcons[tile] = try icons.saveCustom(data, for: tile)
+            try replaceIcon(on: tile, with: data)
         } catch { actionError = "Could not save that icon: \(error.localizedDescription)" }
     }
 
     func clearCustomIcon(for tile: String) {
-        boardPrefs.customIcons[tile] = nil
+        try? replaceIcon(on: tile, with: nil) // Only saving a new file can throw.
+    }
+
+    private func replaceIcon(on tile: String, with data: Data?) throws {
+        try icons.replaceCustom(boardPrefs.customIcons[tile], with: data) { name in
+            boardPrefs.customIcons[tile] = name
+            return !boardPrefsUnsaved
+        }
     }
 
     /// Makes a server or stack from the sidebar show up on the board, whatever was folded or filtered away.
@@ -108,32 +117,36 @@ final class AppModel {
     }
 
     private func saveBoardPrefs() {
+        boardPrefsUnsaved = true
         guard !boardPrefsBlocked else { return }
         do {
             try store.saveBoardPrefs(boardPrefs)
+            boardPrefsUnsaved = false
         } catch { errorMessage = "Could not save your board choices: \(error.localizedDescription)" }
     }
 
     /// Every 10 s while the window is open, every 60 s otherwise.
+    private var pollInterval: TimeInterval { windowOpen ? 10 : 60 }
+
     func startPolling() {
         polling?.cancel()
-        let interval: Duration = windowOpen ? .seconds(10) : .seconds(60)
+        let interval = pollInterval
         // A restarted loop waits out the rest of the interval: two checks back to back would call a service down at once.
-        let wait = lastPoll.map { max(0, Double(interval.components.seconds) + $0.timeIntervalSinceNow) } ?? 0
+        let wait = lastPoll.map { max(0, interval + $0.timeIntervalSinceNow) } ?? 0
         polling = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             while !Task.isCancelled {
                 // The refresh itself is not tied to the loop, so restarting the loop never records a cancelled check as a failure.
                 self?.lastPoll = Date()
                 await Task { await self?.refresh() }.value
-                try? await Task.sleep(for: interval)
+                try? await Task.sleep(for: .seconds(interval))
             }
         }
     }
 
     func refresh() async {
         let (keys, unreadable) = book.keys()
-        let result = await engine.refresh(instances, secrets: keys, unreadable: unreadable, interval: windowOpen ? 10 : 60)
+        let result = await engine.refresh(instances, secrets: keys, unreadable: unreadable, interval: pollInterval)
         snapshot = result.snapshot
         try? store.saveSnapshot(snapshot)
         Notifier.post(result.alerts)

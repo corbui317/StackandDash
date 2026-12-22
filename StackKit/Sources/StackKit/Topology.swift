@@ -102,6 +102,9 @@ extension Snapshot {
 }
 
 extension AppKind {
+    /// Server managers that aren't apps as well: they get no card of their own on the board.
+    static let cardless: [AppKind] = [.portainer, .docker]
+
     /// In order of preference.
-    public static let topologySources: [AppKind] = [.komodo, .portainer, .docker]
+    public static let topologySources: [AppKind] = [.komodo] + cardless
 }

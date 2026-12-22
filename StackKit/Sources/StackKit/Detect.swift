@@ -89,11 +89,13 @@ enum Detector {
         "tautulli": (.tautulli, 8181), "glances": (.glances, 61208), "komodo-core": (.komodo, 9120),
     ]
 
-    /// The supported app an image belongs to, and that app's usual port.
-    static func match(image: String) -> (kind: AppKind, port: Int)? {
-        let name = image.split(separator: "@")[safe: 0]?.split(separator: "/").last?.split(separator: ":").first
-        return name.flatMap { known[$0.lowercased()] }
+    /// An image's own name, without registry, path, tag or digest, lowercased.
+    static func imageName(_ image: String) -> String {
+        image.split(separator: "@").first?.split(separator: "/").last?.split(separator: ":").first?.lowercased() ?? ""
     }
+
+    /// The supported app an image belongs to, and that app's usual port.
+    static func match(image: String) -> (kind: AppKind, port: Int)? { known[imageName(image)] }
 
     /// The app to add for a container on the machine at `host`, or nil when it isn't one we support.
     static func draft(for container: TopologyData.Container, host: String) -> DraftInstance? {
@@ -106,8 +108,4 @@ enum Detector {
         guard let url = parts.url else { return nil }
         return DraftInstance(instance: Instance(name: container.name, kind: match.kind, baseURL: url), secret: "")
     }
-}
-
-private extension Array {
-    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
