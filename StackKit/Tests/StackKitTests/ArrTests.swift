@@ -33,7 +33,7 @@ struct ArrTests {
     }
 
     @Test func calendarMergesByDate() async {
-        let calendar = await snapshot().calendar()
+        let calendar = await snapshot().calendar(now: Clock().date)
         #expect(calendar.map(\.item.title) == ["Big Buck Bunny", "Pioneer One"])
         #expect(calendar.map(\.instance.name) == ["Radarr 4K", "TV"])
         #expect(calendar[0].item.date == Date(timeIntervalSince1970: 12 * 86400))
