@@ -1,4 +1,20 @@
-# StackandDash
+# StacknDash
+
+A native macOS dashboard for a self-hosted media stack. It talks directly to Komodo, Portainer or Docker for servers and containers, and to Plex, Sonarr, Radarr, Prowlarr, Seerr, Tautulli and Glances for live numbers. It shows them in a window, the menu bar, widgets and notifications. Keys stay in the Keychain.
+
+- `StackKit/`: everything that isn't UI, with the tests. Also builds on Linux.
+- `App/`: the macOS app. `Widgets/`: the desktop widgets.
+
+## Build and test
+
+Needs macOS 26 and Xcode 26.
+
+```sh
+swift test --package-path StackKit   # tests, macOS or Linux
+./scripts/build-local.sh             # app and widgets, ad-hoc signed, no shared App Group
+```
+
+To run it for real, open `StacknDash.xcodeproj` and pick your team under Signing & Capabilities. Every push runs the tests and the build on GitHub (`.github/workflows/ci.yml`).
 
 ## Agent setup (token saving)
 
