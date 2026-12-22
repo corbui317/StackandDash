@@ -64,7 +64,10 @@ struct CalendarView: View {
                         Text("\(entry.item.subtitle) · \(entry.instance.name)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(entry.item.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                    Text(entry.item.allDay == true
+                        ? entry.item.day().formatted(date: .abbreviated, time: .omitted)
+                        : entry.item.date.formatted(date: .abbreviated, time: .shortened))
+                        .foregroundStyle(.secondary)
                 }
                 .opacity(entry.instance.error == nil ? 1 : 0.5)
             }
