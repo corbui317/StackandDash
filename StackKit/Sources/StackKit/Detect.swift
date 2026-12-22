@@ -107,6 +107,8 @@ enum Detector {
         parts.host = host
         parts.port = port
         guard let url = parts.url else { return nil }
-        return DraftInstance(instance: Instance(name: container.name, kind: match.kind, baseURL: url), secret: "")
+        var draft = DraftInstance(instance: Instance(name: container.name, kind: match.kind, baseURL: url), secret: "")
+        draft.fromContainer = true
+        return draft
     }
 }

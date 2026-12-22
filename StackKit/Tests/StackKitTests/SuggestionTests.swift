@@ -36,6 +36,12 @@ struct SuggestionTests {
         #expect(await snapshot([radarr(port: 7878)]).suggestions(dismissed: []).isEmpty)
     }
 
+    @Test func anAppConfiguredBehindAPathIsNotSuggested() async {
+        containers(#"{"server_id":"s","name":"radarr","image":"lscr.io/linuxserver/radarr","state":"running"}"#)
+        let app = Instance(name: "Movies", kind: .radarr, baseURL: URL(string: "http://10.0.0.6:7878/radarr")!)
+        #expect(await snapshot([app]).suggestions(dismissed: []).isEmpty)
+    }
+
     @Test func dismissedSuggestionsStayGone() async {
         let s = await snapshot()
         let id = s.suggestions(dismissed: []).first!.id

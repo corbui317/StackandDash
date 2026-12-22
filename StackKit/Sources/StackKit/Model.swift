@@ -101,13 +101,13 @@ struct ServiceAddress {
     var kind: AppKind
     var host: String
     var port: Int
-    var path = ""
+    /// nil when it can't be known: a container doesn't say what path its app is set up behind.
+    var path: String?
 
-    /// The scheme is left out: the port already tells http and https apart. A path on one side only still matches,
-    /// as an app found on a server has none even when it is set up behind one.
+    /// The scheme is left out: the port already tells http and https apart. An unknown path matches any.
     func matches(_ other: ServiceAddress) -> Bool {
         kind == other.kind && host.lowercased() == other.host.lowercased() && port == other.port
-            && (path == other.path || path.isEmpty || other.path.isEmpty)
+            && (path == other.path || path == nil || other.path == nil)
     }
 }
 

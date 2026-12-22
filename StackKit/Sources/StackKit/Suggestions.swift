@@ -22,7 +22,7 @@ extension Snapshot {
                   let draft = Detector.draft(for: c, host: host) else { return nil }
             // Already configured by hand, just not linkable to this container.
             // A snapshot keeps no path, which a found app doesn't have either.
-            if apps.contains(where: { app in app.port.map { ServiceAddress(kind: app.kind, host: app.host, port: $0).matches(draft.instance.service) } ?? false }) { return nil }
+            if apps.contains(where: { app in app.port.map { ServiceAddress(kind: app.kind, host: app.host, port: $0).matches(draft.service) } ?? false }) { return nil }
             return Suggestion(id: id, server: server.name, draft: draft)
         }.sorted { $0.draft.instance.name.localizedCaseInsensitiveCompare($1.draft.instance.name) == .orderedAscending }
     }
