@@ -23,6 +23,27 @@ public struct CalendarItem: Codable, Equatable, Identifiable, Sendable {
     public var title: String
     public var subtitle: String
     public var date: Date
+    /// A release day rather than an air time, stored as midnight UTC. Nil in older saves.
+    public var allDay: Bool?
+
+    /// Start of the day it falls on. A release day keeps its date in every time zone.
+    public func day(in calendar: Calendar = .current) -> Date {
+        guard allDay == true else { return calendar.startOfDay(for: date) }
+        return calendar.date(from: calendar.inUTC.dateComponents([.era, .year, .month, .day], from: date))!
+    }
+}
+
+extension Calendar {
+    var inUTC: Calendar {
+        var utc = self
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        return utc
+    }
+
+    /// Midnight UTC of the user's current day: how Radarr writes "today".
+    func releaseDay(of now: Date) -> Date {
+        inUTC.date(from: dateComponents([.era, .year, .month, .day], from: now))!
+    }
 }
 
 public struct MissingItem: Codable, Equatable, Identifiable, Sendable {
@@ -44,8 +65,13 @@ extension Snapshot {
         merged(only: id) { $0.queue }
     }
 
-    public func calendar(only id: UUID? = nil) -> [Tagged<CalendarItem>] {
-        merged(only: id) { $0.calendar }.sorted { $0.item.date < $1.item.date }
+    /// By day, release days first. Past release days are left out: a saved snapshot can outlive them.
+    public func calendar(only id: UUID? = nil, now: Date = Date(), in calendar: Calendar = .current) -> [Tagged<CalendarItem>] {
+        let today = calendar.startOfDay(for: now)
+        func key(_ item: CalendarItem) -> (Date, Int, Date) { (item.day(in: calendar), item.allDay == true ? 0 : 1, item.date) }
+        return merged(only: id) { $0.calendar }
+            .filter { $0.item.allDay != true || $0.item.day(in: calendar) >= today }
+            .sorted { key($0.item) < key($1.item) }
     }
 
     private func merged<T>(only id: UUID?, _ items: (ArrData) -> [T]) -> [Tagged<T>] {
@@ -121,7 +147,9 @@ struct Arr: Integration {
         let sonarr = client.instance.kind == .sonarr
         let include = sonarr ? ["includeSeries": "true", "includeEpisode": "true"] : ["includeMovie": "true"]
         let iso = ISO8601DateFormatter()
-        let range = ["start": iso.string(from: now), "end": iso.string(from: now + 30 * 86400)]
+        // Releases are whole days, so today's still counts after its midnight has passed.
+        let today = Calendar.current.releaseDay(of: now)
+        let range = ["start": iso.string(from: sonarr ? now : today), "end": iso.string(from: now + 30 * 86400)]
 
         async let queue = client.get(Page<Queue>.self, "api/v3/queue", query: include.merging(["pageSize": "200"]) { a, _ in a })
         async let health = client.get([Health].self, "api/v3/health")
@@ -144,9 +172,9 @@ struct Arr: Integration {
             calendar = try await movies.compactMap { m in
                 let releases = [("Digital release", m.digitalRelease), ("Physical release", m.physicalRelease), ("In cinemas", m.inCinemas)]
                     .compactMap { label, raw in raw.flatMap(iso.date(from:)).map { (label: label, date: $0) } }
-                    .filter { $0.date >= now }
+                    .filter { $0.date >= today }
                 guard let id = m.id, let next = releases.min(by: { $0.date < $1.date }) else { return nil }
-                return CalendarItem(id: id, title: m.title, subtitle: next.label, date: next.date)
+                return CalendarItem(id: id, title: m.title, subtitle: next.label, date: next.date, allDay: true)
             }
             missing = try await wanted.records.compactMap { m in
                 m.id.map { MissingItem(id: $0, title: m.title, subtitle: m.year.map(String.init) ?? "") }
