@@ -42,7 +42,7 @@ struct Komodo: Integration {
     struct ServerItem: Decodable {
         struct Info: Decodable { var address: String?; var state: String? }
         var id: String
-        var name: String
+        var name: String?
         var info: Info?
     }
 
@@ -56,18 +56,33 @@ struct Komodo: Integration {
         return try await client.data(endpoint, method: "POST", body: body)
     }
 
+    private static func servers(_ client: Client) async throws -> [ServerItem] {
+        try client.decode([ServerItem].self, from: try await call(client, "read", "ListServers"), path: "read")
+    }
+
+    private static func containers(_ client: Client) async throws -> [ContainerItem] {
+        try client.decode([ContainerItem].self, from: try await call(client, "read", "ListAllDockerContainers"), path: "read")
+    }
+
+    /// Only the machines and containers, for Find Services. Unlike the board, it fails if the servers can't be listed.
+    static func topology(_ client: Client) async throws -> TopologyData {
+        async let serverList = servers(client)
+        async let containerList = containers(client)
+        return topology(servers: try await serverList, containers: try await containerList.sorted { $0.name < $1.name }, source: client.instance)
+    }
+
     func test(_ client: Client) async throws {
         _ = try client.decode([StackItem].self, from: try await Self.call(client, "read", "ListStacks"), path: "read")
     }
 
     func fetch(_ client: Client, now: Date, previous: IntegrationData?) async throws -> IntegrationData {
         async let stackData = Self.call(client, "read", "ListStacks")
-        async let containerData = Self.call(client, "read", "ListAllDockerContainers")
-        async let serverData = try? Self.call(client, "read", "ListServers")
+        async let containerList = Self.containers(client)
+        async let serverList = try? Self.servers(client)
         let stacks = try client.decode([StackItem].self, from: try await stackData, path: "read")
-        let containers = try client.decode([ContainerItem].self, from: try await containerData, path: "read")
+        let containers = try await containerList
         // shortcut: a failed ListServers only costs the server names (ids are shown instead), upgrade if Komodo versions differ here.
-        let servers = (await serverData).flatMap { try? client.decode([ServerItem].self, from: $0, path: "read") } ?? []
+        let servers = await serverList ?? []
         let topology = Self.topology(servers: servers, containers: containers, source: client.instance)
         let outdated = Set(stacks.flatMap { $0.info.services ?? [] }.filter { $0.update_available == true }.compactMap(\.image))
         return IntegrationData(komodo: KomodoData(
@@ -86,7 +101,7 @@ struct Komodo: Integration {
         func key(_ raw: String) -> String { "\(source.id)/\(raw)" }
         return TopologyData(
             servers: servers.map {
-                .init(id: key($0.id), source: source.id, name: $0.name,
+                .init(id: key($0.id), source: source.id, name: $0.name ?? $0.id,
                       host: Detector.host(of: $0.info?.address, manager: managerHost, sameMachine: ["periphery"]),
                       online: $0.info?.state.map { $0 == "Ok" } ?? true)
             },
