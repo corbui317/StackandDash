@@ -24,7 +24,7 @@ struct NavigationTests {
         t.on("ListServers", status: 500, json: "")
         t.on("ListAllDockerContainers", json: #"[{"server_id":"s","name":"web","image":"ghost:5"}]"#)
         let snapshot = await Engine(transport: t).refresh([komodo], secrets: [:]).snapshot
-        #expect(snapshot.board?.sections.count == 1)
+        #expect(snapshot.board?.sections.contains { $0.id == "\(komodo.id)/s" } == true)
         #expect(snapshot.hasServers)
     }
 
