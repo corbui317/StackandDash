@@ -167,7 +167,7 @@ struct RootView: View {
         case .downloads: DownloadsView()
         case .calendar: CalendarView()
         case .libraryHealth: LibraryHealthView()
-        case .containers: KomodoView()
+        case .containers: ContainersView()
         case .streams: PlexView()
         case .indexers: ProwlarrView()
         case .requests: RequestsView()

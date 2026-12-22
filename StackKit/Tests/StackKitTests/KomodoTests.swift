@@ -20,8 +20,8 @@ struct KomodoTests {
         #expect(k?.stacks.map(\.name) == ["media", "monitoring"])
         #expect(k?.stacks.map(\.state) == ["running", "down"])
         #expect(k?.stacks.map(\.updateAvailable) == [true, false])
-        #expect(k?.containers.map(\.name) == ["glances", "radarr"])
-        #expect(k?.containers.map(\.updateAvailable) == [false, true])
+        #expect(s.listedContainers.map(\.container.name) == ["glances", "radarr"])
+        #expect(s.listedContainers.map(\.container.updateAvailable) == [false, true])
         #expect(t.requests.allSatisfy { $0.value(forHTTPHeaderField: "X-Api-Key") == "key" && $0.value(forHTTPHeaderField: "X-Api-Secret") == "secret" })
     }
 

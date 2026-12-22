@@ -1,14 +1,14 @@
 import StackKit
 import SwiftUI
 
-struct KomodoView: View {
+struct ContainersView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let instances = model.snapshot.instances.filter { $0.kind == .komodo }
+        let instances = model.snapshot.containerSources
         List {
             if instances.isEmpty {
-                Text("Add a Komodo service in Settings.").foregroundStyle(.secondary)
+                Text("Add a Komodo, Portainer or Docker Engine service in Settings.").foregroundStyle(.secondary)
             }
             ForEach(instances) { instance in
                 InstanceSection(instance: instance) { data in
@@ -20,11 +20,13 @@ struct KomodoView: View {
                                            action: .restartStack(id: stack.id))
                         }
                         Text("Containers").font(.headline).padding(.top, 6)
-                        ForEach(komodo.containers) { c in
-                            RestartableRow(instance: instance, name: c.name, detail: c.status.isEmpty ? c.state : c.status,
-                                           running: c.state == "running", updateAvailable: c.updateAvailable,
-                                           action: .restartContainer(server: c.server, name: c.name))
-                        }
+                    }
+                    ForEach(instance.listedContainers) { row in
+                        let c = row.container
+                        RestartableRow(instance: instance, name: c.name,
+                                       detail: [row.server, c.status.isEmpty ? c.state : c.status].compactMap { $0 }.joined(separator: " · "),
+                                       running: c.isRunning, updateAvailable: c.updateAvailable == true,
+                                       action: row.restart)
                     }
                 }
             }
@@ -40,7 +42,8 @@ struct RestartableRow: View {
     let detail: String
     let running: Bool
     let updateAvailable: Bool
-    let action: Action
+    /// nil when the source can't restart it.
+    let action: Action?
 
     var body: some View {
         HStack {
@@ -55,12 +58,12 @@ struct RestartableRow: View {
             if updateAvailable {
                 Label("Update available", systemImage: "arrow.up.circle").font(.caption).foregroundStyle(.orange)
             }
-            if !model.isReadOnly(instance.id) {
+            if action != nil, !model.isReadOnly(instance.id) {
                 Button("Restart") { confirming = true }
             }
         }
         .confirmationDialog("Restart \(name)?", isPresented: $confirming) {
-            Button("Restart", role: .destructive) { model.perform(action, on: instance.id) }
+            Button("Restart", role: .destructive) { if let action { model.perform(action, on: instance.id) } }
         } message: {
             Text("It will be unavailable for a moment while it restarts.")
         }

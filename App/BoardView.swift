@@ -26,10 +26,12 @@ struct BoardView: View {
                 }
                 .padding(20)
             } else {
+                let silent = model.snapshot.unansweredSources
                 ContentUnavailableView {
-                    Label("No servers yet", systemImage: "server.rack")
+                    Label(silent.isEmpty ? "No servers yet" : "Couldn't read your servers", systemImage: silent.isEmpty ? "server.rack" : "exclamationmark.triangle")
                 } description: {
-                    Text("Add a Komodo service in Settings and StacknDash will lay out your servers and stacks here.")
+                    Text(silent.isEmpty ? "Add a Komodo, Portainer or Docker Engine service in Settings and StacknDash will lay out your servers and stacks here."
+                         : silent.map { "\($0.name): \($0.error ?? "")" }.joined(separator: "\n"))
                 } actions: {
                     SettingsLink { Text("Open Settings") }
                 }
