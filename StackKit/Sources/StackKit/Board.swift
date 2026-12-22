@@ -58,9 +58,11 @@ public struct Board: Equatable, Sendable {
         /// Any instance down, even one that isn't on top.
         public var anyProblem: Bool { cards.contains { $0.isDown } }
         /// The one health rule, read by the Problems filter, the menu bar and the Stack widget.
-        /// Red when the server is offline, the container stopped or an instance down; yellow when an instance is unwell.
+        /// Red when the container is stopped or an instance down; yellow when an instance is unwell. With the server
+        /// offline the container's state is old news: a basic tile is red, an app is checked directly so its cards decide.
         public var health: Health {
-            if !serverOnline || !isRunning || cards.contains(where: \.isDown) { return .red }
+            let containerBad = serverOnline ? !isRunning : cards.isEmpty
+            if containerBad || cards.contains(where: \.isDown) { return .red }
             return cards.allSatisfy { $0.status == .ok } ? .green : .yellow
         }
     }

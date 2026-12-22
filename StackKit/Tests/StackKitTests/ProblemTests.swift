@@ -56,6 +56,24 @@ struct ProblemTests {
         #expect(tile.health == .red)
     }
 
+    @Test func anAppThatAnswersIsHealthyWhileKomodoIsDown() async {
+        let app = radarr(url: "http://10.0.0.6:7878")
+        let t = radarrTransport()
+        t.on("ListStacks", json: "[]")
+        t.on("ListServers", json: #"[{"id":"s","name":"box","info":{"address":"https://10.0.0.6:8120"}}]"#)
+        t.on("ListAllDockerContainers", json: #"[{"server_id":"s","name":"radarr","image":"linuxserver/radarr","state":"running","ports":[{"PrivatePort":7878,"PublicPort":7878}]}]"#)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
+        _ = await engine.refresh([core, app], secrets: [:])
+        t.on("/read", status: 500, json: "")
+        clock.date += 10
+        _ = await engine.refresh([core, app], secrets: [:])
+        clock.date += 10
+        let board = await engine.refresh([core, app], secrets: [:]).snapshot.board!
+        #expect(!board.sections[0].online)
+        #expect(board.stacks[0].stack.tiles[0].health == .green)
+    }
+
     @Test func aRunningContainerWhoseAppIsDownIsUnhealthyEverywhere() async {
         let t = radarrTransport()
         t.on("ListStacks", json: "[]")
