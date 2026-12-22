@@ -23,17 +23,29 @@ public actor Engine {
         self.now = now
     }
 
-    private var running: Task<RefreshResult, Never>?
+    private var last: Task<RefreshResult, Never>?
+    /// What `last` will refresh with, while it is still waiting its turn.
+    private(set) var next: (instances: [Instance], secrets: [UUID: String], interval: TimeInterval)?
 
-    /// Refreshes run one at a time, so failure counts and alerts never interleave.
+    /// Refreshes run one at a time, so failure counts and alerts never interleave, and at most one waits:
+    /// asking again joins it, with the newest settings. Only the call that queued it gets its alerts, so they post once.
     /// `interval` is the current poll interval: a failure counts toward "down" only if that long has passed since the last one that did.
     public func refresh(_ instances: [Instance], secrets: [UUID: String], interval: TimeInterval = 10) async -> RefreshResult {
-        let previous = running
+        let joining = next != nil
+        next = (instances, secrets, interval)
+        if joining, let last {
+            var result = await last.value
+            result.alerts = []
+            return result
+        }
+        let previous = last
         let task = Task {
             _ = await previous?.value
+            let (instances, secrets, interval) = next!
+            next = nil
             return await performRefresh(instances, secrets: secrets, interval: interval)
         }
-        running = task
+        last = task
         return await task.value
     }
 
