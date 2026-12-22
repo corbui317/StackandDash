@@ -1,10 +1,16 @@
 import Foundation
 
-/// What can be shown in the sidebar under the Board, in default order.
+/// The pages, and the Servers group, that can be shown in the sidebar under the Board, in default order.
 public enum SidebarItem: String, Codable, CaseIterable, Sendable, Identifiable {
     case servers, downloads, calendar, libraryHealth, containers, streams, indexers, requests, history, system
 
     public var id: String { rawValue }
+
+    /// Where a card on the board leads.
+    public init?(kind: AppKind?) {
+        guard let kind, let item = Self.allCases.first(where: { $0.kinds.contains(kind) }) else { return nil }
+        self = item
+    }
 
     /// Adding any of these apps shows the item. The Servers group follows topology instead.
     var kinds: Set<AppKind> {

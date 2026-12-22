@@ -29,7 +29,7 @@ struct DeckTile: View {
             }
             CardFace(tile: tile, card: card, dots: cards.count > 1 ? (cards, index) : nil)
                 .id(card.id)
-                .onTapGesture { if let page = Page(kind: tile.kind) { model.open(page) } }
+                .onTapGesture { if let page = SidebarItem(kind: tile.kind) { model.navigation.open(page) } }
                 .accessibilityAddTraits(.isButton)
                 .transition(.push(from: forward ? .trailing : .leading))
                 .clipShape(shape)

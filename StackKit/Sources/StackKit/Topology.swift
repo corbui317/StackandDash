@@ -58,6 +58,9 @@ extension Snapshot {
         }
         return nil
     }
+
+    /// Whether the sidebar has machines to list under Servers.
+    public var hasServers: Bool { topology?.servers.isEmpty == false }
 }
 
 extension AppKind {
