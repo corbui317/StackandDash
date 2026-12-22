@@ -50,3 +50,17 @@ struct RadarrTests {
         #expect(message.contains("401"))
     }
 }
+
+struct ReleaseDayTests {
+    /// Noon UTC on the day of the fixture's digital release (13 January 1970).
+    let noon = Date(timeIntervalSince1970: 12 * 86400 + 43200)
+
+    @Test func movieReleasedTodayIsStillListedLaterThatDay() async {
+        let t = radarrTransport()
+        t.on("/api/v3/calendar", fixture: "radarr-calendar.json")
+        let now = noon
+        let snap = await Engine(transport: t, now: { now }).refresh([radarr()], secrets: [:]).snapshot
+        #expect(snap.instances[0].data?.arr?.calendar.map(\.subtitle) == ["Digital release"])
+        #expect(t.requests.contains { $0.url!.query?.contains("start=1970-01-13T00") == true })
+    }
+}
