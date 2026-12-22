@@ -24,12 +24,21 @@ struct DetectTests {
         #expect(t.requests.allSatisfy { $0.value(forHTTPHeaderField: "X-API-Key") == "ptr" })
     }
 
+    @Test(arguments: [DetectSource.docker, .portainer])
+    func stoppedContainersAreNotOffered(_ source: DetectSource) async {
+        let t = FakeTransport()
+        t.on("/api/endpoints", json: #"[{"Id":3}]"#)
+        t.on("/containers/json", json: #"[{"Image":"linuxserver/radarr","Names":["/radarr"],"State":"exited"},{"Image":"linuxserver/sonarr","Names":["/sonarr"],"State":"running"},{"Image":"plexinc/pms-docker","Names":["/plex"]}]"#)
+        let result = await Engine(transport: t).detect(source, at: URL(string: "http://nas.local:9000")!, secret: "k")
+        #expect(summary(result) == ["sonarr sonarr http://nas.local:8989", "plex plex http://nas.local:32400"])
+    }
+
     @Test func komodo() async {
         let t = FakeTransport()
         t.on("ListServers", json: #"[{"id":"srv1","info":{"address":"https://periphery:8120"}}]"#)
         t.on("ListAllDockerContainers", fixture: "komodo-containers.json")
         let result = await Engine(transport: t).detect(.komodo, at: URL(string: "http://100.64.0.5:9120")!, secret: "k\ns")
-        #expect(summary(result) == ["glances glances http://100.64.0.5:61208", "radarr radarr http://100.64.0.5:7878"])
+        #expect(summary(result) == ["radarr radarr http://100.64.0.5:7878"])
     }
 
     /// Bug 3: a container on another server must not be given the manager's address.

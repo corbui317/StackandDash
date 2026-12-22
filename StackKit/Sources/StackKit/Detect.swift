@@ -47,8 +47,9 @@ extension Engine {
                 return .failure("Portainer couldn't read any of its environments. Check that they are online.")
             }
             let hosts = Dictionary(topology.servers.map { ($0.id, $0.host) }, uniquingKeysWith: { a, _ in a })
-            // A container on a machine we can't place is skipped.
-            return .found(topology.containers.compactMap { c in
+            // A container on a machine we can't place is skipped, and so is one known not to be running:
+            // it would be saved and then reported as down.
+            return .found(topology.containers.filter { $0.isRunning || $0.state == "unknown" || $0.state.isEmpty }.compactMap { c in
                 (hosts[c.serverID] ?? nil).flatMap { Detector.draft(for: c, host: $0) }
             })
         } catch CertificateError.untrusted(let fingerprint) {
