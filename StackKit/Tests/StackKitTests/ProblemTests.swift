@@ -56,11 +56,6 @@ struct ProblemTests {
         #expect(tile.health == .red)
     }
 
-    @Test func aDownKomodoIsNamedAmongTheProblems() async {
-        let board = await coreDown(#"[{"server_id":"s","name":"web","image":"ghost:5","state":"running"}]"#).board!
-        #expect(board.problems.map(\.line).first == "Komodo is down")
-    }
-
     @Test func aRunningContainerWhoseAppIsDownIsUnhealthyEverywhere() async {
         let t = radarrTransport()
         t.on("ListStacks", json: "[]")
@@ -112,12 +107,13 @@ struct ProblemTests {
     @Test func aSourceThatNeverAnsweredIsStillListedWithoutABoard() async {
         let t = FakeTransport()
         t.fail(.cannotConnectToHost)
+        let portainer = Instance(name: "Portainer", kind: .portainer, baseURL: URL(string: "https://10.0.0.6:9443")!)
         let clock = Clock()
         let engine = Engine(transport: t, now: { clock.date })
-        _ = await engine.refresh([core], secrets: [:])
+        _ = await engine.refresh([portainer], secrets: [portainer.id: "k"])
         clock.date += 10
-        let snap = await engine.refresh([core], secrets: [:]).snapshot
+        let snap = await engine.refresh([portainer], secrets: [portainer.id: "k"]).snapshot
         #expect(snap.board == nil)
-        #expect(snap.menuProblems(hiding: []).map(\.line) == ["Komodo is down"])
+        #expect(snap.menuProblems(hiding: []).map(\.line) == ["Portainer is down"])
     }
 }

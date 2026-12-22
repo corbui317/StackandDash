@@ -3,7 +3,7 @@ import Foundation
 /// The home screen as data: a section per server, a row per stack, a tile per container. Pure, built from the snapshot.
 public struct Board: Equatable, Sendable {
     public var sections: [ServerSection]
-    /// Names of topology sources (Komodo, Portainer, Docker) that are down; they have no card of their own.
+    /// Names of topology sources (Portainer, Docker) that are down; they have no card of their own.
     public var downSources: [String] = []
 
     public struct ServerSection: Equatable, Identifiable, Sendable {
@@ -178,7 +178,7 @@ extension Snapshot {
             sections.append(.init(id: Board.otherID, name: "Other", host: nil, online: true,
                                   stacks: [.init(id: "\(Board.otherID)/apps", name: "Apps not found on a server", tiles: tiles)]))
         }
-        let down = instances.filter { AppKind.topologySources.contains($0.kind) && $0.isDown }.map(\.name)
+        let down = instances.filter { [.portainer, .docker].contains($0.kind) && $0.isDown }.map(\.name)
         return Board(sections: sections, downSources: down)
     }
 }
