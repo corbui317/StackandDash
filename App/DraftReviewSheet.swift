@@ -17,11 +17,15 @@ struct DraftReviewSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State var review: DraftReview
+    @State private var saveError: String?
 
     var body: some View {
         Form {
             if review.plan.picks.isEmpty {
                 Text("No supported services were found.").foregroundStyle(.secondary)
+            }
+            if let saveError {
+                Label(saveError, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
             }
             ForEach(review.plan.picks) { section($0) }
             if !review.skipped.isEmpty {
@@ -36,7 +40,12 @@ struct DraftReviewSheet: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Add") {
-                    if model.add(review.plan.toSave(existing: model.instances)) { dismiss() }
+                    if model.add(review.plan.toSave(existing: model.instances)) {
+                        dismiss()
+                    } else {
+                        // Shown here: the parent's alert would sit behind this sheet.
+                        (saveError, model.errorMessage) = (model.errorMessage, nil)
+                    }
                 }
                 .disabled(review.plan.toSave(existing: model.instances).isEmpty)
             }

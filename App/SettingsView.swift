@@ -115,6 +115,7 @@ struct InstanceEditor: View {
     @State private var connection = ConnectionTest()
     /// Why the stored key couldn't be shown, if it couldn't.
     @State private var keyError: String?
+    @State private var saveError: String?
 
     /// The empty field stands for a key that couldn't be read, not for one the user cleared.
     private var keyUnread: Bool { keyError != nil && secret.allSatisfy(\.isWhitespace) }
@@ -153,6 +154,9 @@ struct InstanceEditor: View {
             }
             NotificationToggles(instance: $instance)
             TestResultLabel(result: connection.result(for: parsed, secret: secret))
+            if let saveError {
+                Label(saveError, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 440)
@@ -170,6 +174,9 @@ struct InstanceEditor: View {
                         dismiss()
                     } else if model.save(candidate, secret: secret, keyUnread: keyUnread) {
                         dismiss()
+                    } else {
+                        // Shown here: the parent's alert would sit behind this sheet.
+                        (saveError, model.errorMessage) = (model.errorMessage, nil)
                     }
                 }
                 .disabled(parsed == nil)
