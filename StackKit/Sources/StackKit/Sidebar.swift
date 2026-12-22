@@ -17,7 +17,7 @@ public enum SidebarItem: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .servers: []
         case .downloads, .calendar, .libraryHealth: [.sonarr, .radarr]
-        case .containers: [.komodo, .portainer, .docker]
+        case .containers: Set(AppKind.topologySources)
         case .streams: [.plex]
         case .indexers: [.prowlarr]
         case .requests: [.seerr]

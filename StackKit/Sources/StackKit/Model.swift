@@ -140,16 +140,6 @@ public struct IntegrationData: Codable, Equatable, Sendable {
     public var prowlarr: ProwlarrData?
     public var glances: GlancesData?
     public var topology: TopologyData?
-    public init(arr: ArrData? = nil, komodo: KomodoData? = nil, plex: PlexData? = nil, seerr: SeerrData? = nil, tautulli: TautulliData? = nil, prowlarr: ProwlarrData? = nil, glances: GlancesData? = nil, topology: TopologyData? = nil) {
-        self.topology = topology
-        self.glances = glances
-        self.prowlarr = prowlarr
-        self.arr = arr
-        self.komodo = komodo
-        self.plex = plex
-        self.seerr = seerr
-        self.tautulli = tautulli
-    }
 }
 
 public struct InstanceSnapshot: Codable, Identifiable, Equatable, Sendable {

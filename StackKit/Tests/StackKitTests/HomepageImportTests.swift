@@ -26,4 +26,21 @@ struct HomepageImportTests {
     @Test func aFileThatIsNotAServiceListThrows() {
         #expect(throws: (any Error).self) { try HomepageImport.parse("title: hello") }
     }
+
+    @Test func valuesAreReadAsWritten() throws {
+        let yaml = """
+        - Infra:
+            - Server:
+                widget: &server
+                  type: glances
+                  url: http://192.168.1.10:61208
+                  username: on
+                  password: 0123
+            - Backup:
+                widget:
+                  <<: *server
+                  password: 1_000.50
+        """
+        #expect(try HomepageImport.parse(yaml).drafts.map(\.secret) == ["on\n0123", "on\n1_000.50"])
+    }
 }

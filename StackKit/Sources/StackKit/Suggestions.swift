@@ -13,7 +13,7 @@ extension Snapshot {
     /// Derived from the latest topology, so containers that go away stop being suggested.
     public func suggestions(dismissed: Set<String>) -> [Suggestion] {
         guard let topology else { return [] }
-        let apps = instances.filter { ![.portainer, .docker].contains($0.kind) }
+        let apps = instances.filter { !AppKind.cardless.contains($0.kind) }
         let hosts = Dictionary(topology.servers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let (claimed, _) = Self.link(apps, in: topology, hostOf: { hosts[$0]?.host })
         return topology.containers.compactMap { c in

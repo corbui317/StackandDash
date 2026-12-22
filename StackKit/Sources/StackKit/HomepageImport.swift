@@ -24,7 +24,8 @@ public enum HomepageImport {
     }
 
     public static func parse(_ text: String) throws -> Result {
-        guard let groups = try Yams.load(yaml: text) as? [Any] else { throw NotAServiceList() }
+        // No scalar types: every value stays the text in the file, so a password of 0123 keeps its zero.
+        guard let groups = try Yams.load(yaml: text, .default, Constructor([:])) as? [Any] else { throw NotAServiceList() }
         var result = Result()
         walk(groups, into: &result)
         return result
