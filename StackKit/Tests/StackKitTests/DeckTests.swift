@@ -91,14 +91,14 @@ struct BoardPrefsTests {
         var prefs = BoardPrefs()
         prefs.topCard["deck/arr/radarr"] = "card-2"
         try store.saveBoardPrefs(prefs)
-        #expect(store.loadBoardPrefs().topCard["deck/arr/radarr"] == "card-2")
+        #expect(try store.loadBoardPrefs().topCard["deck/arr/radarr"] == "card-2")
     }
 
     @Test func aMissingOrUnreadableFileMeansDefaults() throws {
-        #expect(store.loadBoardPrefs() == BoardPrefs())
+        #expect(try store.loadBoardPrefs() == BoardPrefs())
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         try Data("nope".utf8).write(to: store.directory.appendingPathComponent("board.json"))
-        #expect(store.loadBoardPrefs() == BoardPrefs())
+        #expect(store.openBoardPrefs().prefs == BoardPrefs())
     }
 
     @Test func aCardThatNoLongerExistsFallsBackToTheFirst() {
