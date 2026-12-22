@@ -77,7 +77,7 @@ private struct KeyCard: View {
             }
             TestResultLabel(result: connection.result(for: draft.instance, secret: draft.secret))
         }
-        .trustCertificateAlert($connection[untrustedFor: draft.instance, secret: draft.secret]) { fingerprint in
+        .trustCertificateAlert(connection.untrusted(for: draft.instance, secret: draft.secret)) { fingerprint in
             var trusted = draft
             trusted.instance.certPin = fingerprint
             update(trusted)

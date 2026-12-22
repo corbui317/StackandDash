@@ -23,11 +23,12 @@ final class ConnectionTest {
     }
 
     /// The certificate to ask about, for `trustCertificateAlert`. Setting nil closes the question.
-    subscript(untrustedFor instance: Instance?, secret secret: String) -> String? {
-        get {
-            guard asking, case .untrustedCertificate(let fingerprint) = result(for: instance, secret: secret) else { return nil }
+    func untrusted(for instance: Instance?, secret: String) -> Binding<String?> {
+        Binding {
+            guard self.asking, case .untrustedCertificate(let fingerprint) = self.result(for: instance, secret: secret) else { return nil }
             return fingerprint
+        } set: {
+            if $0 == nil { self.asking = false }
         }
-        set { if newValue == nil { asking = false } }
     }
 }

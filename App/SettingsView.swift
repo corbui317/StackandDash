@@ -166,7 +166,7 @@ struct InstanceEditor: View {
                 .disabled(parsed == nil)
             }
         }
-        .trustCertificateAlert($connection[untrustedFor: parsed, secret: secret]) { fingerprint in
+        .trustCertificateAlert(connection.untrusted(for: parsed, secret: secret)) { fingerprint in
             if let candidate = parsed {
                 instance.baseURL = candidate.baseURL
                 instance.certPin = fingerprint
