@@ -56,11 +56,7 @@ public enum HomepageImport {
         let kind = ["overseerr", "jellyseerr"].contains(type) ? .seerr : AppKind(rawValue: type)
         guard let kind else { return result.skipped.append("\(name) (\(type.isEmpty ? "unknown" : type))") }
         guard let url = URL(string: value("url")), url.host != nil else { return result.skipped.append("\(name) (no usable url)") }
-        let secret: String = switch kind {
-        case .komodo: value("key") + "\n" + value("secret")
-        case .glances: value("username") + "\n" + value("password")
-        default: value("key")
-        }
+        let secret = kind.join(kind.signInFields.map { value($0.homepageKey) })
         result.drafts.append(DraftInstance(instance: Instance(name: name, kind: kind, baseURL: url), secret: secret))
     }
 }

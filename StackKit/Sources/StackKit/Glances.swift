@@ -37,9 +37,9 @@ struct Glances: Integration {
     }
 
     func headers(secret: String) -> [String: String] {
-        let parts = secret.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        guard parts.count == 2, !parts[1].isEmpty else { return [:] }
-        return ["Authorization": "Basic " + Data("\(parts[0]):\(parts[1])".utf8).base64EncodedString()]
+        let values = AppKind.glances.split(secret)
+        guard !values[1].isEmpty else { return [:] }
+        return ["Authorization": "Basic " + Data("\(values[0]):\(values[1])".utf8).base64EncodedString()]
     }
 
     private func version(_ client: Client) async throws -> (Int, CPU) {

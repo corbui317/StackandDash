@@ -195,17 +195,19 @@ struct SecretFields: View {
     @Binding var secret: String
 
     var body: some View {
-        switch kind {
-        case .glances:
-            TextField("Username (optional)", text: part($secret, 0))
-            SecureField("Password (optional)", text: part($secret, 1))
-        case .komodo:
-            SecureField("API key", text: part($secret, 0))
-            SecureField("API secret", text: part($secret, 1))
-        case .docker:
-            EmptyView()
-        default:
-            SecureField(kind == .plex ? "Plex token" : kind == .portainer ? "Access token" : "API key", text: $secret)
+        ForEach(Array(kind.signInFields.enumerated()), id: \.offset) { index, field in
+            let value = Binding {
+                kind.split(secret)[index]
+            } set: {
+                var values = kind.split(secret)
+                values[index] = $0
+                secret = kind.join(values)
+            }
+            if field.hidden {
+                SecureField(field.label, text: value)
+            } else {
+                TextField(field.label, text: value)
+            }
         }
     }
 }

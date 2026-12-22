@@ -164,7 +164,7 @@ public actor Engine {
         case CertificateError.changed(let fingerprint): (.unreachable, "The server's certificate has changed since you trusted it (now \(fingerprint)). The connection was refused. If you replaced it yourself, edit this service and choose Forget certificate.")
         default: (.unreachable, error.localizedDescription)
         }
-        for part in secret.split(separator: "\n") { text = text.replacingOccurrences(of: part, with: "•••") }
+        for part in AppKind.values(in: secret) { text = text.replacingOccurrences(of: part, with: "•••") }
         return (status, text)
     }
 }

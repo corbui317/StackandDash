@@ -36,8 +36,8 @@ struct Komodo: Integration {
     }
 
     func headers(secret: String) -> [String: String] {
-        let parts = secret.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        return ["X-Api-Key": String(parts[0]), "X-Api-Secret": parts.count > 1 ? String(parts[1]) : ""]
+        let values = AppKind.komodo.split(secret)
+        return ["X-Api-Key": values[0], "X-Api-Secret": values[1]]
     }
 
     static func call(_ client: Client, _ endpoint: String, _ type: String, _ params: [String: String] = [:]) async throws -> Data {

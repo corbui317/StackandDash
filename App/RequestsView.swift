@@ -2,34 +2,22 @@ import StackKit
 import SwiftUI
 
 struct RequestsView: View {
-    @Environment(AppModel.self) private var model
-
     var body: some View {
-        let instances = model.snapshot.instances.filter { $0.kind == .seerr }
-        List {
-            if instances.isEmpty {
-                Text("Add a Seerr or Overseerr service in Settings.").foregroundStyle(.secondary)
+        AppPage(kinds: [.seerr], app: "Seerr or Overseerr", data: \.seerr) { instance, seerr in
+            Text("Waiting for approval").font(.headline)
+            if seerr.pending.isEmpty {
+                Text("Nothing waiting").foregroundStyle(.secondary)
             }
-            ForEach(instances) { instance in
-                InstanceSection(instance: instance) { data in
-                    if let seerr = data.seerr {
-                        Text("Waiting for approval").font(.headline)
-                        if seerr.pending.isEmpty {
-                            Text("Nothing waiting").foregroundStyle(.secondary)
-                        }
-                        ForEach(seerr.pending) { PendingRow(instance: instance, request: $0) }
-                        Text("Recent").font(.headline).padding(.top, 6)
-                        ForEach(seerr.recent) { request in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(request.title)
-                                    Text(request.requestedBy).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(request.state).foregroundStyle(.secondary)
-                            }
-                        }
+            ForEach(seerr.pending) { PendingRow(instance: instance, request: $0) }
+            Text("Recent").font(.headline).padding(.top, 6)
+            ForEach(seerr.recent) { request in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(request.title)
+                        Text(request.requestedBy).font(.caption).foregroundStyle(.secondary)
                     }
+                    Spacer()
+                    Text(request.state).foregroundStyle(.secondary)
                 }
             }
         }

@@ -6,7 +6,7 @@ public enum DetectSource: String, CaseIterable, Identifiable, Sendable {
     case portainer = "Portainer"
     public var id: String { rawValue }
 
-    var kind: AppKind {
+    public var kind: AppKind {
         switch self {
         case .komodo: .komodo
         case .docker: .docker
