@@ -45,14 +45,32 @@ public struct SharedStore: Sendable {
         try load([Instance].self, "instances.json") ?? []
     }
     /// Moves an unreadable instances.json out of the way, so later saves can't destroy it. Returns where it went.
-    public func setAsideInstances() throws -> URL {
-        let backup = directory.appendingPathComponent("instances.unreadable-\(UUID().uuidString).json")
-        try FileManager.default.moveItem(at: directory.appendingPathComponent("instances.json"), to: backup)
-        return backup
-    }
+    public func setAsideInstances() throws -> URL { try setAside("instances") }
     public func saveInstances(_ instances: [Instance]) throws { try save(instances, "instances.json") }
     public func loadSnapshot() -> Snapshot { (try? load(Snapshot.self, "snapshot.json")) ?? Snapshot() }
     public func saveSnapshot(_ snapshot: Snapshot) throws { try save(snapshot, "snapshot.json") }
+    public func loadBoardPrefs() throws -> BoardPrefs { try load(BoardPrefs.self, "board.json") ?? BoardPrefs() }
+    public func saveBoardPrefs(_ prefs: BoardPrefs) throws { try save(prefs, "board.json") }
+
+    /// The board choices at launch. An unreadable file is moved aside; `blocked` means it couldn't be, so nothing may be saved over it.
+    public func openBoardPrefs() -> (prefs: BoardPrefs, problem: String?, blocked: Bool) {
+        do {
+            return (try loadBoardPrefs(), nil, false)
+        } catch {
+            do {
+                let backup = try setAside("board")
+                return (BoardPrefs(), "StacknDash could not read your board and sidebar choices, so it kept the file as \(backup.path) and started with the defaults.", false)
+            } catch let moveError {
+                return (BoardPrefs(), "StacknDash could not read your board and sidebar choices or back up the file (\(moveError.localizedDescription)). Changes to them won't be saved.", true)
+            }
+        }
+    }
+
+    private func setAside(_ name: String) throws -> URL {
+        let backup = directory.appendingPathComponent("\(name).unreadable-\(UUID().uuidString).json")
+        try FileManager.default.moveItem(at: directory.appendingPathComponent("\(name).json"), to: backup)
+        return backup
+    }
 
     private func load<T: Decodable>(_ type: T.Type, _ name: String) throws -> T? {
         let url = directory.appendingPathComponent(name)

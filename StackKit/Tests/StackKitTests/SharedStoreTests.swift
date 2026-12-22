@@ -26,6 +26,19 @@ struct SharedStoreTests {
         #expect(try String(contentsOf: backup, encoding: .utf8) == "not json")
     }
 
+    @Test func unreadableBoardChoicesAreSetAside() throws {
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: store.directory.appendingPathComponent("board.json"))
+        let opened = store.openBoardPrefs()
+        #expect(opened.prefs == BoardPrefs())
+        #expect(opened.problem != nil)
+        #expect(!opened.blocked)
+        try store.saveBoardPrefs(opened.prefs)
+        let kept = try FileManager.default.contentsOfDirectory(atPath: store.directory.path).filter { $0.hasPrefix("board.unreadable-") }
+        #expect(kept.count == 1)
+        #expect(try String(contentsOf: store.directory.appendingPathComponent(kept[0]), encoding: .utf8) == "not json")
+    }
+
     @Test func savedInstancesRoundTrip() throws {
         var i = radarr()
         i.readOnly = true

@@ -10,13 +10,13 @@ struct SetupStateTests {
         #expect(prefs.setup == nil)
         prefs.setup = .skipped
         try store.saveBoardPrefs(prefs)
-        #expect(store.loadBoardPrefs().setup == .skipped)
+        #expect(try store.loadBoardPrefs().setup == .skipped)
     }
 
     @Test func preferencesSavedBeforeTheWizardStillLoad() throws {
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         try Data(#"{"hiddenTiles":["a"],"downloadIcons":false}"#.utf8).write(to: store.directory.appendingPathComponent("board.json"))
-        let prefs = store.loadBoardPrefs()
+        let prefs = try store.loadBoardPrefs()
         #expect(prefs.hiddenTiles == ["a"])
         #expect(prefs.downloadIcons == false)
         #expect(prefs.setup == nil)

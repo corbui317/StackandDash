@@ -60,17 +60,6 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     }
 }
 
-extension SharedStore {
-    public func loadBoardPrefs() -> BoardPrefs {
-        (try? JSONDecoder().decode(BoardPrefs.self, from: Data(contentsOf: directory.appendingPathComponent("board.json")))) ?? BoardPrefs()
-    }
-
-    public func saveBoardPrefs(_ prefs: BoardPrefs) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(prefs).write(to: directory.appendingPathComponent("board.json"), options: .atomic)
-    }
-}
-
 public enum BoardFilter: String, CaseIterable, Sendable { case all = "All", problems = "Problems only", hidden = "Hidden" }
 
 extension Board {

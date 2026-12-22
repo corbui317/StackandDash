@@ -3,16 +3,19 @@ import SwiftUI
 import UserNotifications
 
 enum Notifier {
-    static func post(_ alerts: [StackAlert]) async {
+    /// Returns at once: asking for permission waits for the user's answer, and polling must not.
+    static func post(_ alerts: [StackAlert]) {
         guard !alerts.isEmpty else { return }
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-        for alert in alerts {
-            let content = UNMutableNotificationContent()
-            content.title = alert.title
-            content.body = alert.body
-            content.sound = .default
-            try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        Task {
+            let center = UNUserNotificationCenter.current()
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            for alert in alerts {
+                let content = UNMutableNotificationContent()
+                content.title = alert.title
+                content.body = alert.body
+                content.sound = .default
+                try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+            }
         }
     }
 }

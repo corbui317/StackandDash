@@ -27,23 +27,25 @@ public actor Engine {
 
     /// Refreshes run one at a time, so failure counts and alerts never interleave.
     /// `interval` is the current poll interval: a failure counts toward "down" only if that long has passed since the last one that did.
-    public func refresh(_ instances: [Instance], secrets: [UUID: String], interval: TimeInterval = 10) async -> RefreshResult {
+    /// `unreadable` names the instances whose key couldn't be read: they are reported as such and nothing is sent to them.
+    public func refresh(_ instances: [Instance], secrets: [UUID: String], unreadable: Set<UUID> = [], interval: TimeInterval = 10) async -> RefreshResult {
         let previous = running
         let task = Task {
             _ = await previous?.value
-            return await performRefresh(instances, secrets: secrets, interval: interval)
+            return await performRefresh(instances, secrets: secrets, unreadable: unreadable, interval: interval)
         }
         running = task
         return await task.value
     }
 
-    private func performRefresh(_ instances: [Instance], secrets: [UUID: String], interval: TimeInterval) async -> RefreshResult {
+    private func performRefresh(_ instances: [Instance], secrets: [UUID: String], unreadable: Set<UUID>, interval: TimeInterval) async -> RefreshResult {
         let fetched = await withTaskGroup(of: (UUID, Result<IntegrationData, any Error>, TimeInterval).self) { group in
             for instance in instances {
                 let client = client(instance, secret: secrets[instance.id] ?? "")
                 let now = self.now
                 let previous = snapshot.instances.first { $0.id == instance.id }?.data
                 group.addTask {
+                    if unreadable.contains(instance.id) { return (instance.id, .failure(KeyUnreadable()), 0) }
                     let start = now()
                     do {
                         let data = try await integration(instance.kind).fetch(client, now: start, previous: previous)
@@ -77,7 +79,8 @@ public actor Engine {
                 s.failures = previous[instance.id]?.failures ?? 0
                 s.countedAt = previous[instance.id]?.countedAt
                 // One second of slack for timer jitter. Manual refreshes in between update status but don't count.
-                if s.countedAt.map({ date.timeIntervalSince($0) >= interval - 1 }) ?? true {
+                // Nothing was asked of the service when its key couldn't be read, so that doesn't count.
+                if !(error is KeyUnreadable), s.countedAt.map({ date.timeIntervalSince($0) >= interval - 1 }) ?? true {
                     s.failures += 1
                     s.countedAt = date
                 }
@@ -121,6 +124,7 @@ public actor Engine {
     static func describe(_ error: any Error, secret: String) -> (Status, String) {
         var (status, text): (Status, String) = switch error {
         case APIError.auth(let code): (.authFailed, "Authentication failed (HTTP \(code)). Check the API key.")
+        case let unread as KeyUnreadable: (.authFailed, unread.localizedDescription)
         case APIError.http(let code): (.unreachable, "The server answered with HTTP \(code).")
         case APIError.malformed(let path): (.unreachable, "Unexpected response from \(path). Is the address correct?")
         case APIError.message(let message): (.unreachable, message)
