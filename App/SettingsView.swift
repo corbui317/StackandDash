@@ -115,6 +115,11 @@ struct InstanceEditor: View {
     @State private var result: TestResult?
     @State private var testing = false
     @State private var untrusted: String?
+    /// Why the stored key couldn't be shown, if it couldn't.
+    @State private var keyError: String?
+
+    /// The empty field stands for a key that couldn't be read, not for one the user cleared.
+    private var keyUnread: Bool { keyError != nil && secret.allSatisfy(\.isWhitespace) }
 
     private func test() {
         guard let candidate = parsed else { return }
@@ -143,6 +148,10 @@ struct InstanceEditor: View {
             TextField("Name", text: $instance.name)
             TextField("Address", text: $address, prompt: Text("http://nas.local:7878"))
             SecretFields(kind: instance.kind, secret: $secret)
+            if let keyError {
+                Label("\(keyError) Saving keeps the stored key unless you type a new one.", systemImage: "lock.trianglebadge.exclamationmark")
+                    .foregroundStyle(.orange)
+            }
             Toggle("Read-only", isOn: $instance.readOnly)
             if instance.certPin != nil {
                 LabeledContent("Trusted certificate") {
@@ -158,7 +167,7 @@ struct InstanceEditor: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem {
                 Button(testing ? "Testing…" : "Test") { test() }
-                .disabled(parsed == nil || testing)
+                .disabled(parsed == nil || testing || keyUnread)
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
@@ -166,7 +175,7 @@ struct InstanceEditor: View {
                     if let collect {
                         collect(DraftInstance(instance: candidate, secret: secret))
                         dismiss()
-                    } else if model.save(candidate, secret: secret) {
+                    } else if model.save(candidate, secret: secret, keyUnread: keyUnread) {
                         dismiss()
                     }
                 }
@@ -182,7 +191,7 @@ struct InstanceEditor: View {
         }
         .onAppear {
             if instance.baseURL.host != nil { address = instance.baseURL.absoluteString }
-            secret = model.secret(for: instance)
+            do { secret = try model.key(for: instance) } catch { keyError = error.localizedDescription }
         }
     }
 }

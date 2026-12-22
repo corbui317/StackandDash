@@ -90,7 +90,9 @@ struct StatusDot: View {
                     guard let settings = model.instances.first(where: { $0.id == instance.id }) else { return }
                     testing = true
                     Task {
-                        result = await model.test(settings, secret: model.secret(for: settings))
+                        do {
+                            result = await model.test(settings, secret: try model.key(for: settings))
+                        } catch { result = .failure(error.localizedDescription) }
                         testing = false
                         await model.refresh()
                     }
