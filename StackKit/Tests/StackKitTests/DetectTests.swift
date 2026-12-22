@@ -65,4 +65,37 @@ struct DetectTests {
         let result = await Engine(transport: t).detect(.portainer, at: URL(string: "http://nas.local:9000")!, secret: "bad")
         #expect(result == .failure("Authentication failed (HTTP 401). Check the API key."))
     }
+
+    @Test func portainerOfflineOrUnreadableEnvironmentDoesNotHideTheOthers() async {
+        let t = FakeTransport()
+        t.on("/api/endpoints", json: #"[{"Id":1,"URL":"tcp://10.0.0.5:9001","Status":2},{"Id":2,"URL":"tcp://10.0.0.6:9001","Status":1},{"Id":3,"URL":"tcp://10.0.0.7:9001","Status":1}]"#)
+        t.on("/api/endpoints/2/docker/containers/json", status: 502, json: "")
+        t.on("/api/endpoints/3/docker/containers/json", json: #"[{"Image":"lscr.io/linuxserver/sonarr","Names":["/sonarr"]}]"#)
+        let result = await Engine(transport: t).detect(.portainer, at: URL(string: "https://nas.local:9443")!, secret: "ptr")
+        #expect(summary(result) == ["sonarr sonarr http://10.0.0.7:8989"])
+    }
+
+    @Test func portainerWithNoReadableEnvironmentIsAFailure() async {
+        let t = FakeTransport()
+        t.on("/api/endpoints", json: #"[{"Id":1,"Status":2},{"Id":2,"Status":1}]"#)
+        t.on("/api/endpoints/2/docker/containers/json", status: 502, json: "")
+        let result = await Engine(transport: t).detect(.portainer, at: URL(string: "https://nas.local:9443")!, secret: "ptr")
+        #expect(result == .failure("Portainer couldn't read any of its environments. Check that they are online."))
+    }
+
+    @Test func komodoThatCannotListServersIsAFailure() async {
+        let t = FakeTransport()
+        t.on("ListServers", status: 500, json: "")
+        t.on("ListAllDockerContainers", fixture: "komodo-containers.json")
+        let result = await Engine(transport: t).detect(.komodo, at: URL(string: "http://nas.local:9120")!, secret: "k\ns")
+        #expect(result == .failure("The server answered with HTTP 500."))
+    }
+
+    @Test(arguments: DetectSource.allCases)
+    func untrustedCertificateIsReported(_ source: DetectSource) async {
+        let t = FakeTransport()
+        t.certificate = (fingerprint: "abc", systemTrusted: false)
+        let result = await Engine(transport: t).detect(source, at: URL(string: "https://nas.local:9443")!, secret: "k\ns")
+        #expect(result == .untrustedCertificate(fingerprint: "abc"))
+    }
 }
