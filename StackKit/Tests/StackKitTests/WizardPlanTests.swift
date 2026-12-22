@@ -27,6 +27,12 @@ struct WizardPlanTests {
         #expect(plan.toSave(existing: existing).isEmpty)
     }
 
+    /// A found container has no base path, so it must not be taken for a second app.
+    @Test func aConfiguredAppBehindABasePathIsAlreadyAdded() {
+        let existing = [radarr(url: "http://nas.local:7878/radarr")]
+        #expect(plan([draft("http://nas.local:7878")]).toSave(existing: existing).isEmpty)
+    }
+
     @Test func aKnownKindAtANewAddressIsANewInstance() {
         let existing = [radarr()]
         let plan = plan([draft("http://nas.local:7879", name: "radarr-4k")])
