@@ -180,7 +180,7 @@ final class AppModel {
 
     /// Throws when the Keychain can't be read, which is not the same as no key.
     func key(for instance: Instance) throws -> String {
-        try book.key(for: instance.id)
+        try book.key(for: instance)
     }
 
     func test(_ instance: Instance, secret: String) async -> TestResult {
