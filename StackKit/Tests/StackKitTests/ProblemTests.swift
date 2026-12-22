@@ -32,4 +32,32 @@ struct ProblemTests {
         let b = await board(#"[{"server_id":"s","name":"web","image":"ghost:5","state":"running"}]"#)
         #expect(b.problems.isEmpty)
     }
+
+    /// Komodo answers once, then twice not: it is down and its machines are not known to be up.
+    func coreDown(_ containers: String, extra: [Instance] = []) async -> Snapshot {
+        let t = FakeTransport()
+        t.on("ListStacks", json: "[]")
+        t.on("ListServers", json: #"[{"id":"s","name":"box","info":{"address":"https://10.0.0.6:8120"}}]"#)
+        t.on("ListAllDockerContainers", json: containers)
+        let clock = Clock()
+        let engine = Engine(transport: t, now: { clock.date })
+        _ = await engine.refresh([core] + extra, secrets: [:])
+        t.fail(.cannotConnectToHost)
+        clock.date += 10
+        _ = await engine.refresh([core] + extra, secrets: [:])
+        clock.date += 10
+        return await engine.refresh([core] + extra, secrets: [:]).snapshot
+    }
+
+    @Test func aRunningContainerOnAnOfflineServerIsNotHealthy() async {
+        let board = await coreDown(#"[{"server_id":"s","name":"web","image":"ghost:5","state":"running"}]"#).board!
+        let tile = board.stacks[0].stack.tiles[0]
+        #expect(tile.isRunning)
+        #expect(tile.needsLook)
+    }
+
+    @Test func aDownKomodoIsNamedAmongTheProblems() async {
+        let board = await coreDown(#"[{"server_id":"s","name":"web","image":"ghost:5","state":"running"}]"#).board!
+        #expect(board.problems.map(\.line).first == "Komodo is down")
+    }
 }
