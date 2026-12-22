@@ -54,10 +54,7 @@ private struct KeyCard: View {
     @Environment(AppModel.self) private var model
     let draft: DraftInstance
     let update: (DraftInstance) -> Void
-    /// The answer, and the key it was for: an edited key hides it.
-    @State private var tested: (secret: String, result: TestResult)?
-    @State private var testing = false
-    @State private var untrusted: String?
+    @State private var connection = ConnectionTest()
 
     var body: some View {
         Section {
@@ -74,13 +71,13 @@ private struct KeyCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(draft.instance.kind.keyHint).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button(testing ? "Testing…" : "Test") { test(draft) }
-                    .disabled(testing)
+                Button(connection.running ? "Testing…" : "Test") { test(draft) }
+                    .disabled(connection.running)
                     .accessibilityLabel("Test \(draft.instance.name)")
             }
-            TestResultLabel(result: tested?.secret == draft.secret ? tested?.result : nil)
+            TestResultLabel(result: connection.result(for: draft.instance, secret: draft.secret))
         }
-        .trustCertificateAlert($untrusted) { fingerprint in
+        .trustCertificateAlert($connection[untrustedFor: draft.instance, secret: draft.secret]) { fingerprint in
             var trusted = draft
             trusted.instance.certPin = fingerprint
             update(trusted)
@@ -89,12 +86,6 @@ private struct KeyCard: View {
     }
 
     private func test(_ candidate: DraftInstance) {
-        testing = true
-        Task {
-            let outcome = await model.test(candidate.instance, secret: candidate.secret)
-            testing = false
-            tested = (candidate.secret, outcome)
-            if case .untrustedCertificate(let fingerprint) = outcome { untrusted = fingerprint }
-        }
+        Task { await connection.run(model, candidate.instance, secret: candidate.secret) }
     }
 }

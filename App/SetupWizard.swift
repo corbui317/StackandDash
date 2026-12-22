@@ -78,7 +78,7 @@ private struct SetupWizard: View {
         case .connect:
             VStack(spacing: 4) {
                 heading("Connect your server", "StacknDash lists its containers and picks out the apps it knows.")
-                DetectFields(detection: detection)
+                DetectFields(detection: detection, savesServer: true)
                 Button("I don't use these") { step = .keys }.buttonStyle(.link)
             }
         case .pick:

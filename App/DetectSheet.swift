@@ -1,7 +1,7 @@
 import StackKit
 import SwiftUI
 
-/// What the user typed to look for apps on a server, and how the looking went. Nothing here is saved.
+/// What the user typed to look for apps on a server, and how the looking went. The wizard saves the server; Find Services doesn't.
 @MainActor @Observable
 final class Detection {
     var source = DetectSource.komodo { didSet { secret = ""; error = nil; pin = nil } }
@@ -49,6 +49,8 @@ final class Detection {
 struct DetectFields: View {
     @Environment(AppModel.self) private var model
     @Bindable var detection: Detection
+    /// The wizard adds the server it looked in; Find Services forgets it.
+    var savesServer = false
 
     var body: some View {
         Form {
@@ -68,16 +70,17 @@ struct DetectFields: View {
             if let error = detection.error {
                 Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
             }
-            Text("These details are used once to list your containers and are not saved.")
+            Text(note)
                 .font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .alert("Trust this certificate?", isPresented: Binding(get: { detection.untrusted != nil }, set: { if !$0 { detection.untrusted = nil } }), presenting: detection.untrusted) { fingerprint in
-            Button("Trust") { detection.trust(fingerprint, model) }
-            Button("Cancel", role: .cancel) {}
-        } message: { fingerprint in
-            Text("This server uses a certificate your Mac doesn't trust. Only continue if this is your server.\n\nSHA-256: \(fingerprint)")
-        }
+        .trustCertificateAlert($detection.untrusted) { detection.trust($0, model) }
+    }
+
+    private var note: String {
+        if !savesServer { return "These details are used once to list your containers and are not saved." }
+        let key = detection.source == .docker ? "" : ", its key saved in your Keychain"
+        return "A server that's new here is added with your apps\(key), unless you untick it."
     }
 
     private var prompt: String {

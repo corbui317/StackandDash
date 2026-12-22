@@ -20,7 +20,8 @@ public struct TestAnswer: Sendable {
 
     /// Nil once the address, pinned certificate or key differ. `instance` is nil while the address doesn't parse.
     public func result(for instance: Instance?, secret: String) -> TestResult? {
-        result
+        instance?.baseURL == self.instance.baseURL && instance?.certPin == self.instance.certPin && secret == self.secret
+            ? result : nil
     }
 }
 
