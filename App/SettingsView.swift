@@ -112,9 +112,7 @@ struct InstanceEditor: View {
     var collect: ((DraftInstance) -> Void)?
     @State private var address = ""
     @State private var secret = ""
-    @State private var result: TestResult?
-    @State private var testing = false
-    @State private var untrusted: String?
+    @State private var connection = ConnectionTest()
     /// Why the stored key couldn't be shown, if it couldn't.
     @State private var keyError: String?
 
@@ -123,12 +121,7 @@ struct InstanceEditor: View {
 
     private func test() {
         guard let candidate = parsed else { return }
-        testing = true
-        Task {
-            result = await model.test(candidate, secret: secret)
-            if case .untrustedCertificate(let fingerprint) = result { untrusted = fingerprint }
-            testing = false
-        }
+        Task { await connection.run(model, candidate, secret: secret) }
     }
 
     private var parsed: Instance? {
@@ -159,15 +152,15 @@ struct InstanceEditor: View {
                 }
             }
             NotificationToggles(instance: $instance)
-            TestResultLabel(result: result)
+            TestResultLabel(result: connection.result(for: parsed, secret: secret))
         }
         .formStyle(.grouped)
         .frame(width: 440)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem {
-                Button(testing ? "Testing…" : "Test") { test() }
-                .disabled(parsed == nil || testing || keyUnread)
+                Button(connection.running ? "Testing…" : "Test") { test() }
+                .disabled(parsed == nil || connection.running || keyUnread)
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
@@ -182,7 +175,7 @@ struct InstanceEditor: View {
                 .disabled(parsed == nil)
             }
         }
-        .trustCertificateAlert($untrusted) { fingerprint in
+        .trustCertificateAlert(connection.untrusted(for: parsed, secret: secret)) { fingerprint in
             if let candidate = parsed {
                 instance.baseURL = candidate.baseURL
                 instance.certPin = fingerprint
@@ -219,6 +212,8 @@ struct SecretFields: View {
 
 struct TestResultLabel: View {
     let result: TestResult?
+    /// The status popover can't ask about a certificate, so it says where to go instead.
+    var untrusted = "The server's certificate is not trusted yet."
 
     var body: some View {
         switch result {
@@ -227,7 +222,7 @@ struct TestResultLabel: View {
         case .failure(let message):
             Label(message, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
         case .untrustedCertificate:
-            Label("The server's certificate is not trusted yet.", systemImage: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
+            Label(untrusted, systemImage: "lock.trianglebadge.exclamationmark").foregroundStyle(.orange)
         case nil:
             EmptyView()
         }

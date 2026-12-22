@@ -61,12 +61,17 @@ struct StatusDot: View {
     @Environment(AppModel.self) private var model
     let instance: InstanceSnapshot
     @State private var showing = false
-    @State private var testing = false
-    @State private var result: TestResult?
+    @State private var connection = ConnectionTest()
+    /// The key last tested with, read when the button is pressed.
+    @State private var key = ""
+    @State private var keyError: String?
+
+    private var settings: Instance? { model.instances.first { $0.id == instance.id } }
 
     var body: some View {
         Button {
-            result = nil
+            connection = ConnectionTest()
+            keyError = nil
             showing = true
         } label: {
             Circle().fill(instance.status.color).frame(width: 9, height: 9).padding(3).contentShape(Circle())
@@ -80,24 +85,25 @@ struct StatusDot: View {
                 if let error = instance.error {
                     Text(error).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
-                switch result {
-                case .success: Text("Connection works").foregroundStyle(.green)
-                case .failure(let message): Text(message).foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                case .untrustedCertificate: Text("The server's certificate is not trusted. Edit this service in Settings and press Test to review it.").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                case nil: EmptyView()
+                if let settings {
+                    TestResultLabel(
+                        result: keyError.map(TestResult.failure) ?? connection.result(for: settings, secret: key),
+                        untrusted: "The server's certificate is not trusted. Edit this service in Settings and press Test to review it."
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                Button(testing ? "Testing…" : "Test again") {
-                    guard let settings = model.instances.first(where: { $0.id == instance.id }) else { return }
-                    testing = true
+                Button(connection.running ? "Testing…" : "Test again") {
+                    guard let settings else { return }
                     Task {
                         do {
-                            result = await model.test(settings, secret: try model.key(for: settings))
-                        } catch { result = .failure(error.localizedDescription) }
-                        testing = false
+                            key = try model.key(for: settings)
+                            keyError = nil
+                            await connection.run(model, settings, secret: key)
+                        } catch { keyError = error.localizedDescription }
                         await model.refresh()
                     }
                 }
-                .disabled(testing)
+                .disabled(connection.running)
             }
             .padding()
             .frame(width: 280, alignment: .leading)

@@ -6,6 +6,25 @@ public enum TestResult: Equatable, Sendable {
     case untrustedCertificate(fingerprint: String)
 }
 
+/// A test's answer and what it was asked about, so that editing any of that hides the answer.
+public struct TestAnswer: Sendable {
+    private let result: TestResult
+    private let instance: Instance
+    private let secret: String
+
+    public init(_ result: TestResult, for instance: Instance, secret: String) {
+        self.result = result
+        self.instance = instance
+        self.secret = secret
+    }
+
+    /// Nil once the address, pinned certificate or key differ. `instance` is nil while the address doesn't parse.
+    public func result(for instance: Instance?, secret: String) -> TestResult? {
+        instance?.baseURL == self.instance.baseURL && instance?.certPin == self.instance.certPin && secret == self.secret
+            ? result : nil
+    }
+}
+
 public struct RefreshResult: Sendable {
     public var snapshot: Snapshot
     public var alerts: [StackAlert]
