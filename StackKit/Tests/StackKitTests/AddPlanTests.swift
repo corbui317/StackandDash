@@ -2,13 +2,13 @@ import Foundation
 import Testing
 @testable import StackKit
 
-struct WizardPlanTests {
+struct AddPlanTests {
     func draft(_ url: String, kind: AppKind = .radarr, name: String = "radarr", secret: String = "k") -> DraftInstance {
         DraftInstance(instance: Instance(name: name, kind: kind, baseURL: URL(string: url)!), secret: secret)
     }
 
-    func plan(_ drafts: [DraftInstance]) -> WizardPlan {
-        var plan = WizardPlan()
+    func plan(_ drafts: [DraftInstance]) -> AddPlan {
+        var plan = AddPlan()
         plan.add(drafts, existing: [])
         return plan
     }
@@ -21,10 +21,16 @@ struct WizardPlanTests {
 
     @Test func aConfiguredAppAtTheSameAddressIsAlreadyAdded() {
         let existing = [radarr(url: "http://NAS.local:7878/")]
-        var plan = WizardPlan()
+        var plan = AddPlan()
         #expect(plan.add([draft("http://nas.local:7878")], existing: existing) == ["radarr"])
         #expect(plan.isAdded(plan.picks[0], existing: existing))
         #expect(plan.toSave(existing: existing).isEmpty)
+    }
+
+    /// A found container has no base path, so it must not be taken for a second app.
+    @Test func aConfiguredAppBehindABasePathIsAlreadyAdded() {
+        let existing = [radarr(url: "http://nas.local:7878/radarr")]
+        #expect(plan([draft("http://nas.local:7878")]).toSave(existing: existing).isEmpty)
     }
 
     @Test func aKnownKindAtANewAddressIsANewInstance() {
@@ -64,6 +70,41 @@ struct WizardPlanTests {
         #expect(plan.picks.map(\.selected) == [true])
     }
 
+    @Test func whatIsTypedByHandReplacesWhatWasFound() {
+        var plan = plan([draft("http://nas.local:7878", secret: "")])
+        let id = plan.picks[0].id
+        var typed = draft("https://NAS.local:7878/movies", name: "Films")
+        typed.instance.readOnly = true
+        typed.instance.mutedAlerts = [.down]
+        plan.add([typed], existing: [], byHand: true)
+        let saved = plan.toSave(existing: [])
+        #expect(saved.map(\.id) == [id])
+        #expect(saved.map(\.instance.name) == ["Films"])
+        #expect(saved.map(\.instance.readOnly) == [true])
+        #expect(saved.map(\.instance.mutedAlerts) == [[.down]])
+        #expect(saved.map(\.instance.baseURL) == [typed.instance.baseURL])
+        #expect(saved.map(\.secret) == ["k"])
+    }
+
+    @Test func addingByHandWithNoKeyKeepsTheKeyAndCertificateAlreadyKnown() {
+        var found = draft("https://nas.local:7878", secret: "known")
+        found.instance.certPin = "abc"
+        var plan = plan([found])
+        plan.add([draft("https://nas.local:7878", name: "Films", secret: "")], existing: [], byHand: true)
+        #expect(plan.picks.map(\.draft.secret) == ["known"])
+        #expect(plan.picks.map(\.draft.instance.certPin) == ["abc"])
+    }
+
+    @Test func theSameAppTwiceInOneImportIsKeptOnce() {
+        let plan = plan([draft("http://nas.local:7878"), draft("http://NAS.local:7878/", name: "again")])
+        #expect(plan.toSave(existing: []).map(\.instance.name) == ["radarr"])
+    }
+
+    @Test func appsBehindDifferentBasePathsAreDifferentApps() {
+        let plan = plan([draft("http://nas.local/radarr"), draft("http://nas.local/radarr4k")])
+        #expect(plan.picks.count == 2)
+    }
+
     @Test func aLaterFindWithNoKeyKeepsTheKeyAlreadyEntered() {
         var plan = plan([draft("http://nas.local:7878", secret: "typed")])
         plan.add([draft("http://nas.local:7878", secret: "")], existing: [])
@@ -85,7 +126,7 @@ struct WizardPlanTests {
     /// Review bug 5: the server the user connected is one of the apps.
     @Test func theConnectedServerIsAddedWithWhatWasEntered() {
         let url = URL(string: "https://nas.local:9443")!
-        var plan = WizardPlan()
+        var plan = AddPlan()
         plan.connected(.portainer, DetectSource.portainer.server(at: url, secret: "ptr", certPin: "abc"),
                        found: [draft("http://nas.local:7878")], existing: [])
         let server = plan.picks[0].draft
@@ -98,7 +139,7 @@ struct WizardPlanTests {
 
     /// Komodo Core lists its own container. It is the server already entered, not a second one.
     @Test func theDetectedKomodoCoreIsTheConnectedServer() {
-        var plan = WizardPlan()
+        var plan = AddPlan()
         let server = DetectSource.komodo.server(at: URL(string: "https://komodo.example.com")!, secret: "k\ns", certPin: nil)
         plan.connected(.komodo, server, found: [draft("http://nas.local:9120", kind: .komodo, secret: "")], existing: [])
         #expect(plan.toSave(existing: []).map(\.secret) == ["k\ns"])

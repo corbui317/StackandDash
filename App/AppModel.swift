@@ -195,8 +195,15 @@ final class AppModel {
     /// `keyUnread`: the editor couldn't read the stored key, so a blank `secret` leaves it alone.
     @discardableResult
     func save(_ instance: Instance, secret: String, keyUnread: Bool = false) -> Bool {
+        add([DraftInstance(instance: instance, secret: secret)], keyUnread: keyUnread ? [instance.id] : [])
+    }
+
+    /// Several at once: one write of the list and one refresh. If any can't be saved, none are.
+    @discardableResult
+    func add(_ drafts: [DraftInstance], keyUnread: Set<UUID> = []) -> Bool {
+        guard !drafts.isEmpty else { return true }
         do {
-            try book.save([DraftInstance(instance: instance, secret: secret)], keyUnread: keyUnread ? [instance.id] : [])
+            try book.save(drafts, keyUnread: keyUnread)
         } catch {
             errorMessage = error.localizedDescription
             return false

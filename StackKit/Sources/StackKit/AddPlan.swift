@@ -1,20 +1,21 @@
 import Foundation
 
-/// What the wizard has found, and what it will save. It only ever adds: configured services are never changed.
-public struct WizardPlan: Sendable {
+/// Apps about to be added together, and which of them will be saved: the one gate for the wizard, Find Services,
+/// Homepage import and suggestions. It only ever adds: configured services are never changed.
+public struct AddPlan: Sendable {
     public struct Pick: Identifiable, Sendable {
         public var draft: DraftInstance
         public fileprivate(set) var selected = true
         public var id: UUID { draft.id }
     }
 
-    // What is configured is always passed in, never remembered: it can change while the wizard is open.
+    // What is configured is always passed in, never remembered: it can change while they are being looked over.
     public private(set) var picks: [Pick] = []
 
     public init() {}
 
     public func isAdded(_ pick: Pick, existing: [Instance]) -> Bool {
-        existing.contains { $0.id == pick.id || Self.same($0, pick.draft.instance) }
+        existing.contains { $0.id == pick.id || $0.service.matches(pick.draft.instance.service) }
     }
 
     /// A configured kind turning up somewhere new, like a second Radarr.
@@ -32,16 +33,24 @@ public struct WizardPlan: Sendable {
         cards(existing: existing).filter { $0.instance.kind.canSignIn(with: $0.secret) }
     }
 
-    /// Detection, Homepage import and adding by hand all come through here. `select` is for the last two,
-    /// where the user asked for this app; finding it again keeps their tick as it was.
+    /// Everything comes through here, and the same app twice is kept once. `select` is for Homepage import and
+    /// `byHand`, where the user asked for this app; finding it again keeps their tick as it was.
+    /// What was typed by hand (name, address, read-only, alerts) replaces what was found, but a blank key never replaces a known one.
     /// Returns the names of those already configured, so the user can be told why nothing new appeared.
     @discardableResult
-    public mutating func add(_ drafts: [DraftInstance], existing: [Instance], select: Bool = false) -> [String] {
+    public mutating func add(_ drafts: [DraftInstance], existing: [Instance], select: Bool = false, byHand: Bool = false) -> [String] {
         var known: [String] = []
         for draft in drafts {
-            if existing.contains(where: { Self.same($0, draft.instance) }) { known.append(draft.instance.name) }
-            if let i = picks.firstIndex(where: { Self.same($0.draft.instance, draft.instance) }) {
-                if select { picks[i].selected = true }
+            let service = draft.instance.service
+            if existing.contains(where: { $0.service.matches(service) }) { known.append(draft.instance.name) }
+            if let i = picks.firstIndex(where: { $0.draft.instance.service.matches(service) }) {
+                if select || byHand { picks[i].selected = true }
+                if byHand {
+                    var typed = draft.instance
+                    typed.id = picks[i].id
+                    typed.certPin = typed.certPin ?? picks[i].draft.instance.certPin
+                    picks[i].draft.instance = typed
+                }
                 if draft.secret.contains(where: { !$0.isWhitespace }) {
                     picks[i].draft.secret = draft.secret
                     if let pin = draft.instance.certPin { picks[i].draft.instance.certPin = pin }
@@ -69,14 +78,5 @@ public struct WizardPlan: Sendable {
     public mutating func update(_ draft: DraftInstance) {
         guard let i = picks.firstIndex(where: { $0.id == draft.id }) else { return }
         picks[i].draft = draft
-    }
-
-    /// Same kind and address. The scheme is left out: the port already tells http and https apart.
-    private static func same(_ a: Instance, _ b: Instance) -> Bool {
-        func address(_ url: URL) -> String {
-            let port = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
-            return "\(url.host?.lowercased() ?? ""):\(port)/\(url.path.split(separator: "/").joined(separator: "/"))"
-        }
-        return a.kind == b.kind && address(a.baseURL) == address(b.baseURL)
     }
 }

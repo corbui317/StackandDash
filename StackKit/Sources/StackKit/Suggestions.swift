@@ -21,7 +21,8 @@ extension Snapshot {
             guard claimed[c.id] == nil, !dismissed.contains(id), let server = hosts[c.serverID], let host = server.host,
                   let draft = Detector.draft(for: c, host: host) else { return nil }
             // Already configured by hand, just not linkable to this container.
-            if apps.contains(where: { $0.kind == draft.instance.kind && $0.host.lowercased() == host.lowercased() && $0.port == draft.instance.baseURL.port }) { return nil }
+            // A snapshot keeps no path, which a found app doesn't have either.
+            if apps.contains(where: { app in app.port.map { ServiceAddress(kind: app.kind, host: app.host, port: $0).matches(draft.instance.service) } ?? false }) { return nil }
             return Suggestion(id: id, server: server.name, draft: draft)
         }.sorted { $0.draft.instance.name.localizedCaseInsensitiveCompare($1.draft.instance.name) == .orderedAscending }
     }
