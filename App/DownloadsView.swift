@@ -76,27 +76,16 @@ struct CalendarView: View {
 }
 
 struct LibraryHealthView: View {
-    @Environment(AppModel.self) private var model
-
     var body: some View {
-        List {
-            if model.snapshot.arrInstances.isEmpty {
-                Text("Add a Radarr or Sonarr service in Settings.").foregroundStyle(.secondary)
+        AppPage(kinds: [.radarr, .sonarr], app: "Radarr or Sonarr", data: \.arr) { instance, arr in
+            ForEach(arr.health, id: \.self) { warning in
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
             }
-            ForEach(model.snapshot.arrInstances) { instance in
-                InstanceSection(instance: instance) { data in
-                    if let arr = data.arr {
-                        ForEach(arr.health, id: \.self) { warning in
-                            Label(warning, systemImage: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.multicolor)
-                        }
-                        if arr.health.isEmpty && arr.missing.isEmpty {
-                            Text("No warnings, nothing missing").foregroundStyle(.secondary)
-                        }
-                        ForEach(arr.missing) { MissingRow(instance: instance, item: $0) }
-                    }
-                }
+            if arr.health.isEmpty && arr.missing.isEmpty {
+                Text("No warnings, nothing missing").foregroundStyle(.secondary)
             }
+            ForEach(arr.missing) { MissingRow(instance: instance, item: $0) }
         }
     }
 }

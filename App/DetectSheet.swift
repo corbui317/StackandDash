@@ -58,15 +58,7 @@ struct DetectFields: View {
                 ForEach(DetectSource.allCases) { Text($0.rawValue).tag($0) }
             }
             TextField("Address", text: $detection.address, prompt: Text(prompt))
-            switch detection.source {
-            case .komodo:
-                SecureField("API key", text: part($detection.secret, 0))
-                SecureField("API secret", text: part($detection.secret, 1))
-            case .portainer:
-                SecureField("Access token", text: $detection.secret)
-            case .docker:
-                EmptyView()
-            }
+            SecretFields(kind: detection.source.kind, secret: $detection.secret)
             if let error = detection.error {
                 Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red).textSelection(.enabled)
             }

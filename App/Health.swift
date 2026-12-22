@@ -57,6 +57,30 @@ struct InstanceSection<Content: View>: View {
     }
 }
 
+/// The frame of an app's own page: what to add if there is none, else one section per instance with its data.
+struct AppPage<AppData, Content: View>: View {
+    @Environment(AppModel.self) private var model
+    let kinds: [AppKind]
+    /// What the empty page says to add.
+    let app: String
+    let data: (IntegrationData) -> AppData?
+    @ViewBuilder let content: (InstanceSnapshot, AppData) -> Content
+
+    var body: some View {
+        let instances = model.snapshot.instances.filter { kinds.contains($0.kind) }
+        List {
+            if instances.isEmpty {
+                Text("Add a \(app) service in Settings.").foregroundStyle(.secondary)
+            }
+            ForEach(instances) { instance in
+                InstanceSection(instance: instance) { all in
+                    if let own = data(all) { content(instance, own) }
+                }
+            }
+        }
+    }
+}
+
 struct StatusDot: View {
     @Environment(AppModel.self) private var model
     let instance: InstanceSnapshot

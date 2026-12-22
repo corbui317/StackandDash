@@ -5,14 +5,39 @@ public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var id: String { rawValue }
     public var displayName: String { self == .docker ? "Docker Engine" : rawValue.capitalized }
 
-    /// Whether `secret` holds enough to sign in. Docker takes no key, and Glances often runs without a password.
-    public func canSignIn(with secret: String) -> Bool {
-        let parts = secret.split(separator: "\n").filter { $0.contains { !$0.isWhitespace } }
-        return switch self {
-        case .docker, .glances: true
-        case .komodo: parts.count == 2
-        default: !parts.isEmpty
+    /// What this app asks for when signing in, in the order it is stored.
+    public var signInFields: [SignInField] {
+        switch self {
+        case .komodo: [SignInField(label: "API key"), SignInField(label: "API secret", homepageKey: "secret")]
+        // Glances often runs without a password.
+        case .glances: [SignInField(label: "Username (optional)", hidden: false, required: false, homepageKey: "username"),
+                        SignInField(label: "Password (optional)", required: false, homepageKey: "password")]
+        case .plex: [SignInField(label: "Plex token")]
+        case .portainer: [SignInField(label: "Access token")]
+        case .docker: []
+        case .radarr, .sonarr, .prowlarr, .seerr, .tautulli: [SignInField(label: "API key")]
         }
+    }
+
+    /// The stored secret as one value per sign-in field. Two values are one Keychain item, one per line.
+    public func split(_ secret: String) -> [String] {
+        let count = signInFields.count
+        guard count > 1 else { return Array([secret].prefix(count)) }
+        let parts = secret.split(separator: "\n", maxSplits: count - 1, omittingEmptySubsequences: false).map(String.init)
+        return parts + Array(repeating: "", count: count - parts.count)
+    }
+
+    /// The secret to store for the values of the sign-in fields.
+    public func join(_ values: [String]) -> String {
+        values.map { $0.replacingOccurrences(of: "\n", with: "") }.joined(separator: "\n")
+    }
+
+    /// Every value inside a stored secret of any kind, for keeping them out of messages.
+    static func values(in secret: String) -> [Substring] { secret.split(separator: "\n") }
+
+    /// Whether `secret` holds enough to sign in.
+    public func canSignIn(with secret: String) -> Bool {
+        zip(signInFields, split(secret)).allSatisfy { field, value in !field.required || value.contains { !$0.isWhitespace } }
     }
 
     /// Where to find what this app asks for when signing in.
@@ -28,6 +53,16 @@ public enum AppKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .docker: "Docker Engine needs no key"
         }
     }
+}
+
+/// One thing an app asks for when signing in.
+public struct SignInField: Sendable {
+    public let label: String
+    /// Typed into a field that doesn't show it.
+    public var hidden = true
+    public var required = true
+    /// What Homepage's services.yaml calls it.
+    var homepageKey = "key"
 }
 
 /// Non-secret settings for one service instance. Secrets live in a `SecretStore`, keyed by `id`.

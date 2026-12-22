@@ -5,34 +5,24 @@ struct PlexView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let instances = model.snapshot.instances.filter { $0.kind == .plex }
-        List {
-            if instances.isEmpty {
-                Text("Add a Plex service in Settings.").foregroundStyle(.secondary)
+        AppPage(kinds: [.plex], app: "Plex", data: \.plex) { instance, plex in
+            Text("Now playing").font(.headline)
+            if plex.streams.isEmpty {
+                Text("Nobody is watching").foregroundStyle(.secondary)
             }
-            ForEach(instances) { instance in
-                InstanceSection(instance: instance) { data in
-                    if let plex = data.plex {
-                        Text("Now playing").font(.headline)
-                        if plex.streams.isEmpty {
-                            Text("Nobody is watching").foregroundStyle(.secondary)
-                        }
-                        ForEach(plex.streams) { StreamRow(instance: instance, stream: $0) }
-                        Text("Libraries").font(.headline).padding(.top, 6)
-                        ForEach(plex.libraries) { library in
-                            HStack {
-                                Text(library.title)
-                                Spacer()
-                                if !model.isReadOnly(instance.id) {
-                                    Button("Scan") { model.perform(.scanLibrary(key: library.id), on: instance.id) }
-                                }
-                            }
-                        }
-                        Text("Recently added").font(.headline).padding(.top, 6)
-                        ForEach(plex.recentlyAdded) { Text($0.title) }
+            ForEach(plex.streams) { StreamRow(instance: instance, stream: $0) }
+            Text("Libraries").font(.headline).padding(.top, 6)
+            ForEach(plex.libraries) { library in
+                HStack {
+                    Text(library.title)
+                    Spacer()
+                    if !model.isReadOnly(instance.id) {
+                        Button("Scan") { model.perform(.scanLibrary(key: library.id), on: instance.id) }
                     }
                 }
             }
+            Text("Recently added").font(.headline).padding(.top, 6)
+            ForEach(plex.recentlyAdded) { Text($0.title) }
         }
     }
 }

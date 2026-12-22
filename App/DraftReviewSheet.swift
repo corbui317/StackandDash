@@ -64,18 +64,3 @@ struct DraftReviewSheet: View {
         }
     }
 }
-
-/// Two-part secrets (key + secret, username + password) are stored as one Keychain item, one part per line.
-func part(_ secret: Binding<String>, _ index: Int) -> Binding<String> {
-    @Sendable func parts() -> [String] {
-        let p = secret.wrappedValue.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-        return p.count == 2 ? p : [p.first ?? "", ""]
-    }
-    return Binding {
-        parts()[index]
-    } set: {
-        var p = parts()
-        p[index] = $0.replacingOccurrences(of: "\n", with: "")
-        secret.wrappedValue = p.joined(separator: "\n")
-    }
-}
