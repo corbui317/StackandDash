@@ -76,7 +76,7 @@ struct IconTests {
         }
         try replace("X")
         try replace("Y")
-        #expect(try files() == [chosen])
+        #expect(try files() == chosen.map { ["\($0).png"] })
         #expect(chosen.flatMap(s.custom) == Data("Y".utf8))
         // A choice that couldn't be stored leaves the old file for the saved one to point at.
         try replace("Z", stored: false)
