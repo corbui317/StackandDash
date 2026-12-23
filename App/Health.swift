@@ -58,6 +58,7 @@ struct InstanceSection<Content: View>: View {
 }
 
 /// The frame of an app's own page: what to add if there is none, else one section per instance with its data.
+/// Opened from an instance's card, it is that instance alone.
 struct AppPage<AppData, Content: View>: View {
     @Environment(AppModel.self) private var model
     let kinds: [AppKind]
@@ -67,7 +68,8 @@ struct AppPage<AppData, Content: View>: View {
     @ViewBuilder let content: (InstanceSnapshot, AppData) -> Content
 
     var body: some View {
-        let instances = model.snapshot.instances.filter { kinds.contains($0.kind) }
+        let only = model.navigation.instance
+        let instances = model.snapshot.instances.filter { kinds.contains($0.kind) && (only == nil || $0.id == only) }
         List {
             if instances.isEmpty {
                 Text("Add a \(app) service in Settings.").foregroundStyle(.secondary)
@@ -75,6 +77,10 @@ struct AppPage<AppData, Content: View>: View {
             ForEach(instances) { instance in
                 InstanceSection(instance: instance) { all in
                     if let own = data(all) { content(instance, own) }
+                }
+                // A header alone would leave an instance's page all but blank.
+                if only != nil, instance.data == nil {
+                    Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled)
                 }
             }
         }

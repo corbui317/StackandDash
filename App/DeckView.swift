@@ -29,7 +29,7 @@ struct DeckTile: View {
             }
             CardFace(tile: tile, card: card, dots: cards.count > 1 ? (cards, index) : nil)
                 .id(card.id)
-                .onTapGesture { if let page = SidebarItem(kind: tile.kind) { model.navigation.open(page) } }
+                .onTapGesture { open(card) }
                 .accessibilityAddTraits(.isButton)
                 .transition(.push(from: forward ? .trailing : .leading))
                 .clipShape(shape)
@@ -56,6 +56,15 @@ struct DeckTile: View {
         .accessibilityAdjustableAction { direction in
             flip(direction == .increment ? 1 : -1)
         }
+    }
+
+    private func open(_ card: Board.Card) {
+        // A deleted instance's card stays until the next refresh.
+        guard let page = SidebarItem(kind: tile.kind),
+              card.instance.map({ id in model.instances.contains { $0.id == id } }) ?? true else { return }
+        // The board stays mounted behind the page, so the pointer never "leaves": stop flipping, or the page can't scroll.
+        flipper.stop()
+        model.navigation.open(page, instance: card.instance)
     }
 
     private func flip(_ step: Int) {

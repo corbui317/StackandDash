@@ -77,6 +77,8 @@ public struct Board: Equatable, Sendable {
     public struct Card: Equatable, Identifiable, Sendable {
         /// The instance's id, or "all" for the combined card.
         public var id: String
+        /// The instance this card stands for; nil for the combined card.
+        public var instance: UUID?
         public var name: String
         public var status: Status
         public var error: String?
@@ -214,7 +216,7 @@ extension Board.Card {
     }
 
     init(_ i: InstanceSnapshot) {
-        self.init(id: i.id.uuidString, name: i.name, status: i.status, error: i.error, isDown: i.isDown, figures: i.error == nil || i.data != nil ? i.figures : [])
+        self.init(id: i.id.uuidString, instance: i.id, name: i.name, status: i.status, error: i.error, isDown: i.isDown, figures: i.error == nil || i.data != nil ? i.figures : [])
     }
 }
 

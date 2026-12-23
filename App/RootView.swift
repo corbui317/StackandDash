@@ -65,7 +65,7 @@ struct RootView: View {
                     }
                 }
             }
-            .navigationTitle(page?.title ?? "Board")
+            .navigationTitle(model.instances.first { $0.id == model.navigation.instance }?.name ?? page?.title ?? "Board")
             .toolbar {
                 if model.navigation.canGoBack {
                     ToolbarItem(placement: .navigation) {
@@ -84,6 +84,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 440)
+        .onChange(of: model.instances.map(\.id)) { _, ids in model.navigation.instancesChanged(ids) }
         .background {
             // A separate view, because two alerts on one view shadow each other.
             Color.clear.alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
@@ -164,7 +165,7 @@ struct RootView: View {
     @ViewBuilder private func pageView(_ page: SidebarItem) -> some View {
         switch page {
         case .servers: EmptyView() // A group in the sidebar, never a page.
-        case .downloads: DownloadsView()
+        case .downloads: if let id = model.navigation.instance { ArrInstanceView().id(id) } else { DownloadsView() }
         case .calendar: CalendarView()
         case .libraryHealth: LibraryHealthView()
         case .containers: ContainersView()

@@ -43,7 +43,7 @@ struct DownloadsView: View {
             if queue.isEmpty {
                 Text("Nothing downloading").foregroundStyle(.secondary)
             }
-            ForEach(queue) { QueueRow(entry: $0) }
+            ForEach(queue) { QueueRow(entry: $0).opacity($0.instance.error == nil ? 1 : 0.5) }
         }
     }
 }
@@ -57,20 +57,49 @@ struct CalendarView: View {
             if items.isEmpty {
                 Text("Nothing coming up in the next 30 days").foregroundStyle(.secondary)
             }
-            ForEach(items) { entry in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(entry.item.title)
-                        Text("\(entry.item.subtitle) · \(entry.instance.name)").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(entry.item.allDay == true
-                        ? entry.item.day().formatted(date: .abbreviated, time: .omitted)
-                        : entry.item.date.formatted(date: .abbreviated, time: .shortened))
-                        .foregroundStyle(.secondary)
-                }
-                .opacity(entry.instance.error == nil ? 1 : 0.5)
+            ForEach(items) { CalendarRow(entry: $0).opacity($0.instance.error == nil ? 1 : 0.5) }
+        }
+    }
+}
+
+struct CalendarRow: View {
+    let entry: Tagged<CalendarItem>
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(entry.item.title)
+                Text("\(entry.item.subtitle) · \(entry.instance.name)").font(.caption).foregroundStyle(.secondary)
             }
+            Spacer()
+            Text(entry.item.allDay == true
+                ? entry.item.day().formatted(date: .abbreviated, time: .omitted)
+                : entry.item.date.formatted(date: .abbreviated, time: .shortened))
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One Radarr or Sonarr: what is downloading, coming up and missing. Its section greys old data, so the rows don't.
+struct ArrInstanceView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        AppPage(kinds: [.radarr, .sonarr], app: "Radarr or Sonarr", data: \.arr) { instance, arr in
+            Text("Downloads").font(.headline)
+            let queue = model.snapshot.queue(only: instance.id)
+            if queue.isEmpty {
+                Text("Nothing downloading").foregroundStyle(.secondary)
+            }
+            ForEach(queue) { QueueRow(entry: $0) }
+            Text("Coming up").font(.headline).padding(.top, 6)
+            let coming = model.snapshot.calendar(only: instance.id)
+            if coming.isEmpty {
+                Text("Nothing coming up in the next 30 days").foregroundStyle(.secondary)
+            }
+            ForEach(coming) { CalendarRow(entry: $0) }
+            Text("Missing & health").font(.headline).padding(.top, 6)
+            MissingAndHealth(instance: instance, arr: arr)
         }
     }
 }
@@ -78,15 +107,24 @@ struct CalendarView: View {
 struct LibraryHealthView: View {
     var body: some View {
         AppPage(kinds: [.radarr, .sonarr], app: "Radarr or Sonarr", data: \.arr) { instance, arr in
-            ForEach(arr.health, id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-            }
-            if arr.health.isEmpty && arr.missing.isEmpty {
-                Text("No warnings, nothing missing").foregroundStyle(.secondary)
-            }
-            ForEach(arr.missing) { MissingRow(instance: instance, item: $0) }
+            MissingAndHealth(instance: instance, arr: arr)
         }
+    }
+}
+
+struct MissingAndHealth: View {
+    let instance: InstanceSnapshot
+    let arr: ArrData
+
+    var body: some View {
+        ForEach(arr.health, id: \.self) { warning in
+            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.multicolor)
+        }
+        if arr.health.isEmpty && arr.missing.isEmpty {
+            Text("No warnings, nothing missing").foregroundStyle(.secondary)
+        }
+        ForEach(arr.missing) { MissingRow(instance: instance, item: $0) }
     }
 }
 
@@ -142,6 +180,5 @@ struct QueueRow: View {
         } message: {
             Text("\(entry.instance.name) will also remove it from your download client.")
         }
-        .opacity(entry.instance.error == nil ? 1 : 0.5)
     }
 }

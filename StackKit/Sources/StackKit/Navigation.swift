@@ -6,8 +6,8 @@ public struct Navigation: Equatable, Sendable {
         case server(String), stack(String)
         /// A page picked in the sidebar.
         case page(SidebarItem)
-        /// A page opened from a card on the board; Back returns there.
-        case card(SidebarItem)
+        /// A page opened from a card on the board; Back returns there. With an instance, it shows that one only.
+        case card(SidebarItem, instance: UUID? = nil)
     }
 
     private var place = Place.board
@@ -24,9 +24,14 @@ public struct Navigation: Equatable, Sendable {
     /// The page on screen, or nil when it is the board.
     public var page: SidebarItem? {
         switch place {
-        case .page(let page), .card(let page): page
+        case .page(let page), .card(let page, _): page
         case .board, .server, .stack: nil
         }
+    }
+
+    /// The one instance the page on screen is about, or nil when it shows all of them.
+    public var instance: UUID? {
+        if case .card(_, let instance) = place { instance } else { nil }
     }
 
     public var canGoBack: Bool {
@@ -42,11 +47,16 @@ public struct Navigation: Equatable, Sendable {
         }
     }
 
-    public mutating func open(_ page: SidebarItem) { place = .card(page) }
+    public mutating func open(_ page: SidebarItem, instance: UUID? = nil) { place = .card(page, instance: instance) }
 
     public mutating func back() { place = .board }
 
     public mutating func scrolled() { scrollTarget = nil }
+
+    /// Goes back to the board if the instance whose page is open has been deleted.
+    public mutating func instancesChanged(_ ids: [UUID]) {
+        if let instance, !ids.contains(instance) { place = .board }
+    }
 
     /// Goes back to the board if the selected item has left the sidebar: removed, reset, or its app deleted.
     /// A page opened from a card stays, as it needs no sidebar item.
