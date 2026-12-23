@@ -1,3 +1,5 @@
+import Foundation
+
 /// Where the user is: one value, so the sidebar's selection, a page opened from a card and the board's scroll can't disagree.
 public struct Navigation: Equatable, Sendable {
     public enum Place: Hashable, Sendable {
