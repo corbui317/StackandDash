@@ -84,7 +84,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 440)
-        .onChange(of: model.instances.map(\.id)) { _, ids in model.navigation.instancesChanged(ids) }
+        .onChange(of: model.instances.map(\.id), initial: true) { _, ids in model.navigation.instancesChanged(ids) }
         .background {
             // A separate view, because two alerts on one view shadow each other.
             Color.clear.alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
