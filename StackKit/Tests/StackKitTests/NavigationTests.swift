@@ -81,6 +81,52 @@ struct NavigationTests {
         }
     }
 
+    @Test func anInstancesCardOpensItsPageAndGoesBack() async {
+        let instance = radarr()
+        let snapshot = await Engine(transport: radarrTransport()).refresh([instance], secrets: [:]).snapshot
+        let card = snapshot.board!.sections[0].stacks[0].tiles[0].deck[0]
+        #expect(card.instance == instance.id)
+        var navigation = Navigation()
+        navigation.open(.downloads, instance: card.instance)
+        #expect(navigation.page == .downloads)
+        #expect(navigation.instance == instance.id)
+        #expect(navigation.selection == nil)
+        navigation.back()
+        #expect(navigation.page == nil)
+        #expect(navigation.instance == nil)
+    }
+
+    @Test func theAllCardOpensTheAppsPage() {
+        let all = Board.Card.all([.stub("a"), .stub("b")])
+        #expect(all.instance == nil)
+        var navigation = Navigation()
+        navigation.open(.downloads, instance: all.instance)
+        #expect(navigation.page == .downloads)
+        #expect(navigation.instance == nil)
+        navigation.instancesChanged([])
+        #expect(navigation.page == .downloads)
+    }
+
+    @Test func aDeletedInstancesPageCloses() {
+        let id = UUID()
+        var navigation = Navigation()
+        navigation.open(.streams, instance: id)
+        navigation.instancesChanged([id, UUID()])
+        #expect(navigation.instance == id)
+        navigation.instancesChanged([UUID()])
+        #expect(navigation.page == nil)
+        #expect(navigation.selection == .board)
+    }
+
+    @Test func aSidebarClickLeavesAnInstancesPage() {
+        var navigation = Navigation()
+        navigation.open(.downloads, instance: UUID())
+        navigation.select(.page(.downloads))
+        #expect(navigation.page == .downloads)
+        #expect(navigation.instance == nil)
+        #expect(!navigation.canGoBack)
+    }
+
     @Test func cardsLeadToTheirAppsPage() {
         let pages = AppKind.allCases.map { SidebarItem(kind: $0) }
         let expected: [AppKind: SidebarItem] = [
