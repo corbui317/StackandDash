@@ -4,7 +4,15 @@ import StackKit
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    // Before any window shows, so none flashes in the other appearance.
+    func applicationWillFinishLaunching(_ notification: Notification) { SharedStore.standard().loadTheme().apply() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+extension Theme {
+    /// Puts every window of the app in this theme: main, sheets, popovers, alerts, Settings, setup and the menu bar panel.
+    @MainActor func apply() { NSApp?.appearance = NSAppearance(named: self == .dark ? .darkAqua : .aqua) }
 }
 
 struct MenuBarIcon: View {
@@ -81,6 +89,8 @@ struct MenuBarView: View {
         }
         .padding(12)
         .frame(width: 320)
+        // Also said here: the menu bar's panel may follow the menu bar rather than the app's appearance.
+        .preferredColorScheme(model.boardPrefs.theme.colorScheme)
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {

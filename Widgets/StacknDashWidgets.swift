@@ -17,17 +17,26 @@ struct StacknDashWidgets: WidgetBundle {
 struct Entry: TimelineEntry {
     var date: Date
     var snapshot: Snapshot
+    var theme: Theme
 }
 
 /// Reads the snapshot the app last wrote to the App Group. Widgets never contact a server.
 struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { Entry(date: .now, snapshot: Snapshot()) }
-    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(current()) }
+    func placeholder(in context: Context) -> Entry { Entry(date: .now, snapshot: Snapshot(), theme: .dark) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        var entry = current()
+        // The gallery shows the default look.
+        if context.isPreview { entry.theme = .dark }
+        completion(entry)
+    }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         // The app asks for a reload when data changes; this is only the fallback.
         completion(Timeline(entries: [current()], policy: .after(.now + 15 * 60)))
     }
-    private func current() -> Entry { Entry(date: .now, snapshot: SharedStore.standard().loadSnapshot()) }
+    private func current() -> Entry {
+        let store = SharedStore.standard()
+        return Entry(date: .now, snapshot: store.loadSnapshot(), theme: store.loadTheme())
+    }
 }
 
 struct Line: Identifiable {
@@ -43,6 +52,7 @@ struct ListWidgetView: View {
     let symbol: String
     let empty: String
     let snapshot: Snapshot
+    let theme: Theme
     let lines: [Line]
 
     var body: some View {
@@ -67,7 +77,7 @@ struct ListWidgetView: View {
                 }
                 .font(.caption)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(.white.opacity(0.10), in: .capsule)
+                .background(.primary.opacity(0.08), in: .capsule)
             }
             Spacer(minLength: 0)
             if snapshot.date != .distantPast {
@@ -75,14 +85,27 @@ struct ListWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { glassBackground }
+        .modifier(Themed(theme: theme))
     }
 }
 
-/// The widgets' shared look: a soft tinted wash the system's glass sits on.
-var glassBackground: some View {
-    LinearGradient(colors: [.blue.opacity(0.18), .purple.opacity(0.12), .teal.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        .background(.thinMaterial)
+/// The widgets' shared look: the app's theme and soft blend, over a solid base so no wallpaper gets in the way of the text.
+/// In full colour the theme wins over the desktop's appearance; the desaturated modes are the system's business.
+private struct Themed: ViewModifier {
+    @Environment(\.colorScheme) private var system
+    @Environment(\.widgetRenderingMode) private var mode
+    let theme: Theme
+
+    func body(content: Content) -> some View {
+        let scheme = mode == .fullColor ? theme.colorScheme : system
+        content
+            .environment(\.colorScheme, scheme)
+            .containerBackground(for: .widget) {
+                PageBackground()
+                    .background(Color(white: scheme == .dark ? 0.11 : 0.96))
+                    .environment(\.colorScheme, scheme)
+            }
+    }
 }
 
 private let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
@@ -103,7 +126,7 @@ private func color(_ health: Health) -> Color {
 struct HealthWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "health", provider: Provider()) { entry in
-            ListWidgetView(title: "Health", symbol: "heart", empty: "", snapshot: entry.snapshot,
+            ListWidgetView(title: "Health", symbol: "heart", empty: "", snapshot: entry.snapshot, theme: entry.theme,
                            lines: entry.snapshot.instances.map {
                                Line(id: $0.id.uuidString, color: color($0), text: $0.name, value: $0.isDown ? "Down" : $0.status == .ok ? "OK" : "Check")
                            })
@@ -117,7 +140,7 @@ struct HealthWidget: Widget {
 struct StreamsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "streams", provider: Provider()) { entry in
-            ListWidgetView(title: "Streams", symbol: "play.tv", empty: "Nobody is watching", snapshot: entry.snapshot,
+            ListWidgetView(title: "Streams", symbol: "play.tv", empty: "Nobody is watching", snapshot: entry.snapshot, theme: entry.theme,
                            lines: entry.snapshot.streams.map { Line(id: $0.id, text: $0.item.title, value: $0.item.user) })
         }
         .configurationDisplayName("Streams")
@@ -129,7 +152,7 @@ struct StreamsWidget: Widget {
 struct QueueWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "queue", provider: Provider()) { entry in
-            ListWidgetView(title: "Queue", symbol: "arrow.down.circle", empty: "Nothing downloading", snapshot: entry.snapshot,
+            ListWidgetView(title: "Queue", symbol: "arrow.down.circle", empty: "Nothing downloading", snapshot: entry.snapshot, theme: entry.theme,
                            lines: entry.snapshot.queue().map {
                                Line(id: $0.id, text: $0.item.title, value: $0.item.progress.formatted(.percent.precision(.fractionLength(0))))
                            })
@@ -143,7 +166,7 @@ struct QueueWidget: Widget {
 struct SystemLoadWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "system", provider: Provider()) { entry in
-            ListWidgetView(title: "System load", symbol: "gauge.with.dots.needle.50percent", empty: "Add Glances to see load", snapshot: entry.snapshot,
+            ListWidgetView(title: "System load", symbol: "gauge.with.dots.needle.50percent", empty: "Add Glances to see load", snapshot: entry.snapshot, theme: entry.theme,
                            lines: entry.snapshot.instances.flatMap { instance -> [Line] in
                                guard let load = instance.data?.glances else { return [] }
                                let id = instance.id.uuidString
@@ -189,16 +212,22 @@ struct StackEntry: TimelineEntry {
     var date: Date
     var snapshot: Snapshot
     var stackID: String?
+    var theme: Theme
 }
 
 struct StackProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> StackEntry { StackEntry(date: .now, snapshot: Snapshot(), stackID: nil) }
-    func snapshot(for configuration: ChooseStack, in context: Context) async -> StackEntry { entry(configuration) }
+    func placeholder(in context: Context) -> StackEntry { StackEntry(date: .now, snapshot: Snapshot(), stackID: nil, theme: .dark) }
+    func snapshot(for configuration: ChooseStack, in context: Context) async -> StackEntry {
+        var out = entry(configuration)
+        if context.isPreview { out.theme = .dark }
+        return out
+    }
     func timeline(for configuration: ChooseStack, in context: Context) async -> Timeline<StackEntry> {
         Timeline(entries: [entry(configuration)], policy: .after(.now + 15 * 60))
     }
     private func entry(_ c: ChooseStack) -> StackEntry {
-        StackEntry(date: .now, snapshot: SharedStore.standard().loadSnapshot(), stackID: c.stack?.id)
+        let store = SharedStore.standard()
+        return StackEntry(date: .now, snapshot: store.loadSnapshot(), stackID: c.stack?.id, theme: store.loadTheme())
     }
 }
 
@@ -225,7 +254,7 @@ struct StackWidgetView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 7).padding(.vertical, 4)
-                        .background(.white.opacity(0.10), in: .capsule)
+                        .background(.primary.opacity(0.08), in: .capsule)
                     }
                 }
             } else {
@@ -234,7 +263,7 @@ struct StackWidgetView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .containerBackground(for: .widget) { glassBackground }
+        .modifier(Themed(theme: entry.theme))
     }
 }
 

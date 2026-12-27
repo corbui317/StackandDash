@@ -13,6 +13,10 @@ struct SettingsView: View {
 
     private var general: some View {
         Form {
+            Picker("Theme", selection: Binding(get: { model.boardPrefs.theme }, set: { model.setTheme($0) })) {
+                Text("Dark").tag(Theme.dark)
+                Text("Light").tag(Theme.light)
+            }
             LaunchAtLoginToggle()
             Toggle("Download app icons", isOn: Binding(get: { model.boardPrefs.downloadIcons }, set: { model.setDownloadIcons($0) }))
         }
