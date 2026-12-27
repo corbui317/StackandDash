@@ -29,4 +29,7 @@ cs+=[c('homepage','ghcr.io/gethomepage/homepage',stack='tools'),c('vaultwarden',
 cs+=[c(f'worker-{i:03}','x/worker',stack='workers') for i in range(int(os.environ.get('N','30')))]
 if not os.environ.get('NOKOMODO'): add(8,'komodo','Komodo','medium',dict(komodo=dict(stacks=[dict(id='1',name='media',state='running',updateAvailable=False),dict(id='2',name='tools',state='running',updateAvailable=True)]),topology=dict(servers=[dict(id=ku+'/s1',source=ku,name='nas',host='nas.local',online=True)],containers=cs)))
 json.dump(I,open(d+'/instances.json','w')); json.dump(dict(date=now,instances=S),open(d+'/snapshot.json','w'))
-json.dump(dict(setup='finished',downloadIcons=True,instanceLayout=dict(order=L,removed=[])),open(d+'/board.json','w'))
+json.dump(dict(theme=os.environ.get('THEME','dark'),setup='finished',downloadIcons=True,instanceLayout=dict(order=L,removed=[])),open(d+'/board.json','w'))
+
+if os.environ.get('EMPTY'):
+    for f in ('instances','snapshot','board'): os.remove(d+f'/{f}.json')

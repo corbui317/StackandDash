@@ -22,7 +22,6 @@ if [ "$V" = old ]; then git checkout -q origin/pre -- App 2>/dev/null || true; f
 git diff --stat
 xcodebuild -quiet -project StacknDash.xcodeproj -scheme StacknDash -configuration Debug -derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGN_ENTITLEMENTS="$PWD/preview/none.entitlements" build || exit 1
 B=.build/xcode/Build/Products/Debug/StacknDash.app/Contents/MacOS/StacknDash
-mkdir -p preview/out
 shot(){ # name mode width sidebarHidden dark
   rm -rf ~/Library/Preferences/com.corbui317.stackanddash.plist; killall cfprefsd
   python3 preview/seed.py
@@ -42,11 +41,42 @@ swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplay
 
 
 
+
 mkdir -p preview/out
-one(){ # name mode glass
-  open --env SHOT=$2 --env W=1200 --env GLASS=$3 .build/xcode/Build/Products/Debug/StacknDash.app
-  sleep 7; screencapture -x -t jpg preview/out/$1.jpg; echo "PROBE $1 $(stat -f %z preview/out/$1.jpg)"; osascript -e 'tell application "StacknDash" to quit'; pkill -x StacknDash; sleep 2; }
-export N=300
-python3 preview/seed.py
-one home home x; one board board x; one downloads downloads x; one containers containers x; one bottom containers bottom; one system system x; one history history x; one add add x
-python3 preview/seed.py; one reseeded home x
+A=.build/xcode/Build/Products/Debug/StacknDash.app
+mac(){ osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; sleep 1; }
+start(){ open --env SHOT=$1 --env W=1200 --env GLASS=x $A; sleep 6; }
+snap(){ screencapture -x -t jpg preview/out/$1.jpg; echo "PROBE $1 $(stat -f %z preview/out/$1.jpg)"; }
+stop(){ osascript -e 'tell application "StacknDash" to quit'; sleep 1; pkill -x StacknDash; sleep 2; }
+SE='tell application "System Events" to tell process "StacknDash"'
+export N=5
+mac false; THEME=dark python3 preview/seed.py
+start home
+osascript -e "$SE to keystroke \",\" using command down"; sleep 2; snap settings-dark
+osascript -e "$SE to keystroke \"w\" using command down"; sleep 1
+osascript -e "$SE to click menu bar item 1 of menu bar 2"; sleep 2; snap menu-dark
+osascript -e "$SE to key code 53"; sleep 1
+osascript -e "$SE to get description of every button of toolbar 1 of window 1" -e "$SE to get help of every button of toolbar 1 of window 1" 2>&1 | sed 's/^/PROBE /'
+osascript <<'O' 2>&1 | sed 's/^/PROBE click /'
+tell application "System Events" to tell process "StacknDash"
+  repeat with e in (entire contents of window 1)
+    try
+      if (class of e is button) and ((description of e contains "Light") or (name of e contains "Light")) then
+        click e
+        return "clicked"
+      end if
+    end try
+  end repeat
+  return "not found"
+end tell
+O
+sleep 3; snap switched-to-light
+echo "PROBE saved $(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/Library/Application Support/board.json')))['theme'])")"
+stop
+mac true; THEME=light python3 preview/seed.py
+start board; snap board-light
+osascript -e "$SE to keystroke \",\" using command down"; sleep 2; snap settings-light
+osascript -e "$SE to keystroke \"w\" using command down"; sleep 1
+osascript -e "$SE to click menu bar item 1 of menu bar 2"; sleep 2; snap menu-light; stop
+start containers; snap containers-light; stop
+mac false; EMPTY=1 python3 preview/seed.py; start home; snap setup-dark; stop
