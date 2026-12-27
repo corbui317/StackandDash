@@ -50,24 +50,21 @@ struct InstanceHeader: View {
     }
 }
 
-/// A list section for one instance: status dot in the header, stale data greyed with its as-of time.
-struct InstanceSection<Content: View>: View {
-    let instance: InstanceSnapshot
-    @ViewBuilder let content: (IntegrationData) -> Content
+/// The frame of every page of panels. No GlassEffectContainer: in dark mode it smudges grey into the gaps between them.
+struct PanelPage<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
-        Section {
-            if let data = instance.data {
-                content(data).opacity(instance.error == nil ? 1 : 0.5)
-            }
-        } header: {
-            InstanceHeader(instance: instance)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) { content }
+                .padding(20)
         }
+        .labeledContentStyle(SpreadLabeledContentStyle())
     }
 }
 
-/// The frame of an app's own page: what to add if there is none, else one section per instance with its data.
-/// Opened from an instance's widget or card, it is that instance alone, in glass panels.
+/// An app's own page: what to add if there is none, else a header and panels for each instance.
+/// Opened from an instance's widget or card, it is that instance alone.
 struct AppPage<AppData, Content: View>: View {
     @Environment(AppModel.self) private var model
     let kinds: [AppKind]
@@ -79,45 +76,27 @@ struct AppPage<AppData, Content: View>: View {
     var body: some View {
         let only = model.navigation.instance
         let instances = model.snapshot.instances.filter { kinds.contains($0.kind) && (only == nil || $0.id == only) }
-        if only == nil {
-            List {
-                if instances.isEmpty {
-                    Text("Add a \(app) service in Settings.").foregroundStyle(.secondary)
-                }
-                ForEach(instances) { instance in
-                    InstanceSection(instance: instance) { all in
-                        if let own = data(all) { content(instance, own) }
-                    }
+        PanelPage {
+            if instances.isEmpty {
+                // A widget can be opened before the first check has put its instance in the snapshot.
+                Text(only == nil ? "Add a \(app) service in Settings." : WidgetContent.waiting.activity)
+                    .foregroundStyle(.secondary).glassPanel()
+            }
+            ForEach(instances) { instance in
+                InstanceHeader(instance: instance).font(.headline).glassPanel()
+                if let all = instance.data {
+                    // Old data, from before the last check failed.
+                    if let own = data(all) { content(instance, own).opacity(instance.error == nil ? 1 : 0.5) }
+                } else {
+                    Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled).glassPanel()
                 }
             }
-        } else {
-            ScrollView {
-                // No GlassEffectContainer: in dark mode it smudges grey into the gaps between panels.
-                VStack(alignment: .leading, spacing: 14) {
-                    // A widget can be opened before the first check has put its instance in the snapshot.
-                    if instances.isEmpty {
-                        Text(WidgetContent.waiting.activity).foregroundStyle(.secondary).glassPanel()
-                    }
-                    ForEach(instances) { instance in
-                        InstanceHeader(instance: instance).font(.headline).glassPanel()
-                        if let all = instance.data {
-                            if let own = data(all) { content(instance, own).opacity(instance.error == nil ? 1 : 0.5) }
-                        } else {
-                            Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled).glassPanel()
-                        }
-                    }
-                }
-                .padding(20)
-            }
-            .labeledContentStyle(SpreadLabeledContentStyle())
-            .background { PageBackground() }
         }
     }
 }
 
-/// A stretch of an app's page under an optional heading: rows of the list, or a glass panel on an instance's own page.
+/// A glass panel of rows under an optional heading. The rows are lazy, as a list of containers can be long.
 struct PageSection<Content: View>: View {
-    @Environment(AppModel.self) private var model
     private let title: String?
     private let content: Content
 
@@ -127,16 +106,11 @@ struct PageSection<Content: View>: View {
     }
 
     var body: some View {
-        if model.navigation.instance == nil {
-            if let title { Text(title).font(.headline).padding(.top, 6) }
-            content
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                if let title { Text(title).font(.headline) }
-                content
-            }
-            .glassPanel()
+        VStack(alignment: .leading, spacing: 10) {
+            if let title { Text(title).font(.headline) }
+            LazyVStack(alignment: .leading, spacing: 10) { content }
         }
+        .glassPanel()
     }
 }
 
@@ -147,7 +121,7 @@ extension View {
     }
 }
 
-/// Label on the left, value on the right, as a list lays them out.
+/// Label on the left, value on the right.
 struct SpreadLabeledContentStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack {

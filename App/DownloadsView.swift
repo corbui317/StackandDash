@@ -5,7 +5,7 @@ extension Snapshot {
     var arrInstances: [InstanceSnapshot] { instances.filter { $0.kind == .radarr || $0.kind == .sonarr } }
 }
 
-/// Shared frame for the merged Radarr/Sonarr lists: instance filter on top, each instance's health, then the rows.
+/// Shared frame for the merged Radarr/Sonarr pages: a filter in the toolbar, a header for each failing instance, then the rows.
 struct MergedList<Rows: View>: View {
     @Environment(AppModel.self) private var model
     @State private var only: UUID?
@@ -14,14 +14,14 @@ struct MergedList<Rows: View>: View {
     var body: some View {
         let instances = model.snapshot.arrInstances
         let selected = instances.contains { $0.id == only } ? only : nil
-        List {
+        PanelPage {
             if instances.isEmpty {
-                Text("Add a Radarr or Sonarr service in Settings.").foregroundStyle(.secondary)
+                Text("Add a Radarr or Sonarr service in Settings.").foregroundStyle(.secondary).glassPanel()
             }
             ForEach(instances.filter { $0.error != nil }) { instance in
-                InstanceSection(instance: instance) { _ in EmptyView() }
+                InstanceHeader(instance: instance).font(.headline).glassPanel()
             }
-            rows(selected)
+            PageSection { rows(selected) }
         }
         .toolbar {
             if instances.count > 1 {
@@ -80,7 +80,7 @@ struct CalendarRow: View {
     }
 }
 
-/// One Radarr or Sonarr: what is downloading, coming up and missing. Its section greys old data, so the rows don't.
+/// One Radarr or Sonarr: what is downloading, coming up and missing. Its page greys old data, so the rows don't.
 struct ArrInstanceView: View {
     @Environment(AppModel.self) private var model
 
@@ -110,7 +110,7 @@ struct ArrInstanceView: View {
 struct LibraryHealthView: View {
     var body: some View {
         AppPage(kinds: [.radarr, .sonarr], app: "Radarr or Sonarr", data: \.arr) { instance, arr in
-            MissingAndHealth(instance: instance, arr: arr)
+            PageSection { MissingAndHealth(instance: instance, arr: arr) }
         }
     }
 }
