@@ -95,12 +95,26 @@ struct InstanceLayoutTests {
         #expect(new.instanceLayout.order.map(\.size) == [.medium, .medium])
     }
 
-    @Test func columnsFollowTheWidthAndAreNeverBelowTwo() {
+    @Test func columnsFollowTheWidthInPairsAndAreNeverBelowTwo() {
         #expect(WidgetGrid.columns(width: 0) == 2)
         #expect(WidgetGrid.columns(width: .infinity) == 2)
-        #expect(WidgetGrid.columns(width: 353) == 2)
-        #expect(WidgetGrid.columns(width: 538) == 3)
+        #expect(WidgetGrid.columns(width: 478) == 2)
+        #expect(WidgetGrid.columns(width: 641) == 2)
+        #expect(WidgetGrid.columns(width: 642) == 4)
+        #expect(WidgetGrid.columns(width: 969) == 4)
+        #expect(WidgetGrid.columns(width: 970) == 6)
         #expect(WidgetGrid.columns(width: 1826) == 10)
+    }
+
+    /// Every row above the last one a widget starts in is filled to the right edge.
+    @Test(arguments: [440.0, 642, 830, 970, 1300, 1826]) func wideWidgetsLeaveNoStripOnTheRight(width: Double) {
+        let columns = WidgetGrid.columns(width: width)
+        let sizes = (0..<40).map { $0 % 3 == 0 ? WidgetSize.large : .medium }
+        let cells = WidgetGrid.pack(sizes, columns: columns)
+        for row in 0..<cells.map(\.row).max()! {
+            let filled = cells.filter { $0.row <= row && row < $0.row + $0.size.rows }.map(\.size.columns).reduce(0, +)
+            #expect(filled == columns)
+        }
     }
 
     @Test func laterSmallOnesFillGaps() {
