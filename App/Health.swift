@@ -92,6 +92,8 @@ struct AppPage<AppData, Content: View>: View {
                 }
             }
         }
+        // One instance's page and the app's full page are different places: neither keeps the other's scroll.
+        .id(only)
     }
 }
 
