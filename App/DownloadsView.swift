@@ -86,20 +86,23 @@ struct ArrInstanceView: View {
 
     var body: some View {
         AppPage(kinds: [.radarr, .sonarr], app: "Radarr or Sonarr", data: \.arr) { instance, arr in
-            Text("Downloads").font(.headline)
-            let queue = model.snapshot.queue(only: instance.id)
-            if queue.isEmpty {
-                Text("Nothing downloading").foregroundStyle(.secondary)
+            PageSection("Downloads") {
+                let queue = model.snapshot.queue(only: instance.id)
+                if queue.isEmpty {
+                    Text("Nothing downloading").foregroundStyle(.secondary)
+                }
+                ForEach(queue) { QueueRow(entry: $0) }
             }
-            ForEach(queue) { QueueRow(entry: $0) }
-            Text("Coming up").font(.headline).padding(.top, 6)
-            let coming = model.snapshot.calendar(only: instance.id)
-            if coming.isEmpty {
-                Text("Nothing coming up in the next 30 days").foregroundStyle(.secondary)
+            PageSection("Coming up") {
+                let coming = model.snapshot.calendar(only: instance.id)
+                if coming.isEmpty {
+                    Text("Nothing coming up in the next 30 days").foregroundStyle(.secondary)
+                }
+                ForEach(coming) { CalendarRow(entry: $0) }
             }
-            ForEach(coming) { CalendarRow(entry: $0) }
-            Text("Missing & health").font(.headline).padding(.top, 6)
-            MissingAndHealth(instance: instance, arr: arr)
+            PageSection("Missing & health") {
+                MissingAndHealth(instance: instance, arr: arr)
+            }
         }
     }
 }

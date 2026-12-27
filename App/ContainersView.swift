@@ -5,20 +5,22 @@ struct ContainersView: View {
     var body: some View {
         AppPage(kinds: AppKind.topologySources, app: "Komodo, Portainer or Docker Engine", data: { $0 }) { instance, data in
             if let komodo = data.komodo {
-                Text("Stacks").font(.headline)
-                ForEach(komodo.stacks) { stack in
-                    RestartableRow(instance: instance, name: stack.name, detail: stack.state,
-                                   running: stack.state == "running", updateAvailable: stack.updateAvailable,
-                                   action: .restartStack(id: stack.id))
+                PageSection("Stacks") {
+                    ForEach(komodo.stacks) { stack in
+                        RestartableRow(instance: instance, name: stack.name, detail: stack.state,
+                                       running: stack.state == "running", updateAvailable: stack.updateAvailable,
+                                       action: .restartStack(id: stack.id))
+                    }
                 }
-                Text("Containers").font(.headline).padding(.top, 6)
             }
-            ForEach(instance.listedContainers) { row in
-                let c = row.container
-                RestartableRow(instance: instance, name: c.name,
-                               detail: [row.server, c.status.isEmpty ? c.state : c.status].compactMap { $0 }.joined(separator: " · "),
-                               running: c.isRunning, updateAvailable: c.updateAvailable == true,
-                               action: row.restart)
+            PageSection(data.komodo == nil ? nil : "Containers") {
+                ForEach(instance.listedContainers) { row in
+                    let c = row.container
+                    RestartableRow(instance: instance, name: c.name,
+                                   detail: [row.server, c.status.isEmpty ? c.state : c.status].compactMap { $0 }.joined(separator: " · "),
+                                   running: c.isRunning, updateAvailable: c.updateAvailable == true,
+                                   action: row.restart)
+                }
             }
         }
     }

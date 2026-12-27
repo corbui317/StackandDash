@@ -4,20 +4,22 @@ import SwiftUI
 struct RequestsView: View {
     var body: some View {
         AppPage(kinds: [.seerr], app: "Seerr or Overseerr", data: \.seerr) { instance, seerr in
-            Text("Waiting for approval").font(.headline)
-            if seerr.pending.isEmpty {
-                Text("Nothing waiting").foregroundStyle(.secondary)
+            PageSection("Waiting for approval") {
+                if seerr.pending.isEmpty {
+                    Text("Nothing waiting").foregroundStyle(.secondary)
+                }
+                ForEach(seerr.pending) { PendingRow(instance: instance, request: $0) }
             }
-            ForEach(seerr.pending) { PendingRow(instance: instance, request: $0) }
-            Text("Recent").font(.headline).padding(.top, 6)
-            ForEach(seerr.recent) { request in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(request.title)
-                        Text(request.requestedBy).font(.caption).foregroundStyle(.secondary)
+            PageSection("Recent") {
+                ForEach(seerr.recent) { request in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(request.title)
+                            Text(request.requestedBy).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(request.state).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Text(request.state).foregroundStyle(.secondary)
                 }
             }
         }

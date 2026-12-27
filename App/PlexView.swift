@@ -6,23 +6,26 @@ struct PlexView: View {
 
     var body: some View {
         AppPage(kinds: [.plex], app: "Plex", data: \.plex) { instance, plex in
-            Text("Now playing").font(.headline)
-            if plex.streams.isEmpty {
-                Text("Nobody is watching").foregroundStyle(.secondary)
+            PageSection("Now playing") {
+                if plex.streams.isEmpty {
+                    Text("Nobody is watching").foregroundStyle(.secondary)
+                }
+                ForEach(plex.streams) { StreamRow(instance: instance, stream: $0) }
             }
-            ForEach(plex.streams) { StreamRow(instance: instance, stream: $0) }
-            Text("Libraries").font(.headline).padding(.top, 6)
-            ForEach(plex.libraries) { library in
-                HStack {
-                    Text(library.title)
-                    Spacer()
-                    if !model.isReadOnly(instance.id) {
-                        Button("Scan") { model.perform(.scanLibrary(key: library.id), on: instance.id) }
+            PageSection("Libraries") {
+                ForEach(plex.libraries) { library in
+                    HStack {
+                        Text(library.title)
+                        Spacer()
+                        if !model.isReadOnly(instance.id) {
+                            Button("Scan") { model.perform(.scanLibrary(key: library.id), on: instance.id) }
+                        }
                     }
                 }
             }
-            Text("Recently added").font(.headline).padding(.top, 6)
-            ForEach(plex.recentlyAdded) { Text($0.title) }
+            PageSection("Recently added") {
+                ForEach(plex.recentlyAdded) { Text($0.title) }
+            }
         }
     }
 }

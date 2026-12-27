@@ -31,9 +31,27 @@ struct HostBanner: View {
     }
 }
 
+/// One instance's status dot and name, with how old its data is and what went wrong.
+struct InstanceHeader: View {
+    @Environment(AppModel.self) private var model
+    let instance: InstanceSnapshot
+
+    var body: some View {
+        HStack(spacing: 6) {
+            StatusDot(instance: instance)
+            Text(instance.name)
+            if instance.error != nil, let asOf = instance.asOf {
+                Text("as of \(asOf.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(.secondary)
+            }
+            if let error = instance.error, !model.snapshot.unreachableHosts.contains(instance.host) {
+                Text(error).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}
+
 /// A list section for one instance: status dot in the header, stale data greyed with its as-of time.
 struct InstanceSection<Content: View>: View {
-    @Environment(AppModel.self) private var model
     let instance: InstanceSnapshot
     @ViewBuilder let content: (IntegrationData) -> Content
 
@@ -43,22 +61,13 @@ struct InstanceSection<Content: View>: View {
                 content(data).opacity(instance.error == nil ? 1 : 0.5)
             }
         } header: {
-            HStack(spacing: 6) {
-                StatusDot(instance: instance)
-                Text(instance.name)
-                if instance.error != nil, let asOf = instance.asOf {
-                    Text("as of \(asOf.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(.secondary)
-                }
-                if let error = instance.error, !model.snapshot.unreachableHosts.contains(instance.host) {
-                    Text(error).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            InstanceHeader(instance: instance)
         }
     }
 }
 
 /// The frame of an app's own page: what to add if there is none, else one section per instance with its data.
-/// Opened from an instance's card, it is that instance alone.
+/// Opened from an instance's widget or card, it is that instance alone, in glass panels.
 struct AppPage<AppData, Content: View>: View {
     @Environment(AppModel.self) private var model
     let kinds: [AppKind]
@@ -70,19 +79,82 @@ struct AppPage<AppData, Content: View>: View {
     var body: some View {
         let only = model.navigation.instance
         let instances = model.snapshot.instances.filter { kinds.contains($0.kind) && (only == nil || $0.id == only) }
-        List {
-            if instances.isEmpty {
-                Text("Add a \(app) service in Settings.").foregroundStyle(.secondary)
-            }
-            ForEach(instances) { instance in
-                InstanceSection(instance: instance) { all in
-                    if let own = data(all) { content(instance, own) }
+        if only == nil {
+            List {
+                if instances.isEmpty {
+                    Text("Add a \(app) service in Settings.").foregroundStyle(.secondary)
                 }
-                // A header alone would leave an instance's page all but blank.
-                if only != nil, instance.data == nil {
-                    Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled)
+                ForEach(instances) { instance in
+                    InstanceSection(instance: instance) { all in
+                        if let own = data(all) { content(instance, own) }
+                    }
                 }
             }
+        } else {
+            ScrollView {
+                GlassEffectContainer(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        // A widget can be opened before the first check has put its instance in the snapshot.
+                        if instances.isEmpty {
+                            Text(WidgetContent.waiting.activity).foregroundStyle(.secondary).glassPanel()
+                        }
+                        ForEach(instances) { instance in
+                            InstanceHeader(instance: instance).font(.headline).glassPanel()
+                            if let all = instance.data {
+                                if let own = data(all) { content(instance, own).opacity(instance.error == nil ? 1 : 0.5) }
+                            } else {
+                                Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled).glassPanel()
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .labeledContentStyle(SpreadLabeledContentStyle())
+            .background { PageBackground() }
+        }
+    }
+}
+
+/// A stretch of an app's page under an optional heading: rows of the list, or a glass panel on an instance's own page.
+struct PageSection<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    private let title: String?
+    private let content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        if model.navigation.instance == nil {
+            if let title { Text(title).font(.headline).padding(.top, 6) }
+            content
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                if let title { Text(title).font(.headline) }
+                content
+            }
+            .glassPanel()
+        }
+    }
+}
+
+extension View {
+    /// A full-width pane of clear glass.
+    func glassPanel() -> some View {
+        padding(14).frame(maxWidth: .infinity, alignment: .leading).glassEffect(.clear, in: .rect(cornerRadius: 22))
+    }
+}
+
+/// Label on the left, value on the right, as a list lays them out.
+struct SpreadLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            configuration.content.foregroundStyle(.secondary)
         }
     }
 }
