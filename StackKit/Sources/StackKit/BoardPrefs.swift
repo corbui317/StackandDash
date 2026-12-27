@@ -21,6 +21,7 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     public var customIcons: [String: String] = [:]
     public var setup: SetupState?
     public var sidebar = SidebarLayout()
+    public var instanceLayout = InstanceLayout()
 
     public init() {}
 
@@ -36,6 +37,7 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         dismissedSuggestions = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedSuggestions) ?? []
         setup = try c.decodeIfPresent(SetupState.self, forKey: .setup)
         sidebar = try c.decodeIfPresent(SidebarLayout.self, forKey: .sidebar) ?? SidebarLayout()
+        instanceLayout = try c.decodeIfPresent(InstanceLayout.self, forKey: .instanceLayout) ?? InstanceLayout()
     }
 
     /// The wizard opens by itself only on an app that has nothing and has never been set up or skipped.
