@@ -28,8 +28,14 @@ struct InstancesView: View {
                         }
                     }
                 }
+                .animation(.smooth, value: model.widgets)
             }
             .padding(20)
+        }
+        .overlay {
+            if model.widgets.isEmpty {
+                ContentUnavailableView("No widgets on this page", systemImage: "rectangle.3.group", description: Text("Press + to put one back."))
+            }
         }
         .background { PageBackground() }
     }
@@ -114,6 +120,13 @@ struct InstanceWidget: View {
         .glassEffect(.clear, in: shape)
         .contentShape(shape)
         .onTapGesture(perform: open)
+        .contextMenu { menu }
+        .draggable(instance.id.uuidString) { Text(instance.name).font(.headline).padding(10) }
+        .dropDestination(for: String.self) { dropped, _ in
+            guard let id = dropped.first.flatMap({ UUID(uuidString: $0) }) else { return false }
+            model.changeLayout { $0.move(id, onto: instance.id, in: $1) }
+            return true
+        }
         .focusable()
         .onKeyPress(keys: [.return, .space]) { _ in open(); return .handled }
         .accessibilityElement(children: .ignore)
@@ -121,6 +134,33 @@ struct InstanceWidget: View {
             + content.figures.map { "\($0.label) \($0.text)" } + [content.activity]).joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, open)
+        .accessibilityActions {
+            ForEach(WidgetSize.allCases.filter { $0 != size }, id: \.self) { choice in
+                Button("Make \(choice.rawValue.capitalized)") { resize(choice) }
+            }
+            moveAndRemove
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
+        // Toggles, so the menu ticks the current size.
+        ForEach(WidgetSize.allCases, id: \.self) { choice in
+            Toggle(choice.rawValue.capitalized, isOn: Binding(get: { choice == size }, set: { _ in resize(choice) }))
+        }
+        Divider()
+        moveAndRemove
+    }
+
+    @ViewBuilder private var moveAndRemove: some View {
+        Button("Move Earlier") { model.changeLayout { $0.step(instance.id, by: -1, in: $1) } }
+            .disabled(model.widgets.first?.id == instance.id)
+        Button("Move Later") { model.changeLayout { $0.step(instance.id, by: 1, in: $1) } }
+            .disabled(model.widgets.last?.id == instance.id)
+        Button("Remove from Page") { model.changeLayout { layout, _ in layout.remove(instance.id) } }
+    }
+
+    private func resize(_ size: WidgetSize) {
+        model.changeLayout { $0.resize(instance.id, to: size, in: $1) }
     }
 
     @ViewBuilder private func icon(_ color: Color) -> some View {

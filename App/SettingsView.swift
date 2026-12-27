@@ -55,14 +55,7 @@ struct SettingsView: View {
             }
             Divider()
             HStack {
-                Menu("Add Service") {
-                    ForEach(AppKind.allCases) { kind in
-                        Button(kind.displayName) {
-                            editing = Instance(name: kind.displayName, kind: kind, baseURL: URL(string: "http://")!)
-                        }
-                    }
-                }
-                .fixedSize()
+                AddByHandMenu(title: "Add Service") { editing = $0 }
                 Button("Find Services…") { detecting = true }
                 Button("Import from Homepage…") { picking = true }
                 Spacer()
@@ -101,6 +94,21 @@ struct SettingsView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+}
+
+/// Picks a kind and hands over a blank service of it, for `InstanceEditor`.
+struct AddByHandMenu: View {
+    let title: String
+    let add: (Instance) -> Void
+
+    var body: some View {
+        Menu(title) {
+            ForEach(AppKind.allCases) { kind in
+                Button(kind.displayName) { add(Instance(name: kind.displayName, kind: kind, baseURL: URL(string: "http://")!)) }
+            }
+        }
+        .fixedSize()
     }
 }
 

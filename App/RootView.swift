@@ -39,6 +39,8 @@ struct RootView: View {
 
     @AppStorage("sidebarHidden") private var sidebarHidden = false
 
+    @State private var adding: AddStep?
+
     private var page: SidebarItem? { model.navigation.page }
 
     var body: some View {
@@ -53,7 +55,7 @@ struct RootView: View {
                     ContentUnavailableView {
                         Label("No services yet", systemImage: "server.rack")
                     } description: {
-                        Text("Run setup, or add a service in Settings, to see it here.")
+                        Text("Run setup, or add a service with + or in Settings, to see it here.")
                     } actions: {
                         Button("Run Setup") { openWindow(id: "setup") }.buttonStyle(.glassProminent)
                         SettingsLink { Text("Open Settings") }
@@ -85,8 +87,12 @@ struct RootView: View {
                         .pickerStyle(.segmented)
                     }
                 }
+                if model.navigation.showsInstances {
+                    ToolbarItem { Button("Add", systemImage: "plus") { adding = .panel }.help("Add to the page") }
+                }
                 ToolbarItem { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } } }
             }
+            .modifier(AddSheets(step: $adding))
         }
         .frame(minWidth: 760, minHeight: 440)
         .onChange(of: model.instances.map(\.id), initial: true) { _, ids in model.navigation.instancesChanged(ids) }
