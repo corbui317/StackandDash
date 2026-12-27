@@ -3,9 +3,54 @@ import SwiftUI
 
 /// The soft colour that shows through the glass.
 struct PageBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.10), .teal.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        let dark = scheme == .dark
+        LinearGradient(colors: [.blue.opacity(dark ? 0.30 : 0.32), .purple.opacity(dark ? 0.24 : 0.26), .teal.opacity(dark ? 0.24 : 0.30)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
             .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// The pane behind widgets and detail panels. Drawn by hand: native `.glassEffect(.clear)` renders as a flat dark
+    /// grey slab in light mode, dimmer than the page behind it, which is the opposite of clear.
+    func clearGlass(in shape: some InsettableShape) -> some View { modifier(ClearGlass(shape: shape)) }
+}
+
+/// A see-through white sheen with a lit rim and a soft shadow; solid when the user asks for less transparency or more contrast.
+private struct ClearGlass<Pane: InsettableShape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let shape: Pane
+
+    func body(content: Content) -> some View {
+        content.background {
+            if reduceTransparency || contrast == .increased {
+                shape.fill(.background)
+                shape.strokeBorder(.separator)
+            } else {
+                let dark = scheme == .dark
+                // Only outside the pane, or the shadow would show through it.
+                shape.fill(.black)
+                    .shadow(color: .black.opacity(dark ? 0.30 : 0.10), radius: 10, y: 4)
+                    .mask {
+                        ZStack {
+                            Rectangle().padding(-30)
+                            shape.blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                    }
+                shape.fill(sheen(dark ? 0.12 : 0.55, dark ? 0.04 : 0.25))
+                shape.strokeBorder(sheen(dark ? 0.35 : 0.95, dark ? 0.08 : 0.35), lineWidth: 1)
+            }
+        }
+    }
+
+    private func sheen(_ from: Double, _ to: Double) -> LinearGradient {
+        LinearGradient(colors: [.white.opacity(from), .white.opacity(to)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
@@ -18,18 +63,15 @@ struct InstancesView: View {
         let snapshots = Dictionary(model.snapshot.instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let tiles = tiles
         ScrollView {
-            // No blending: each widget is its own pane.
-            GlassEffectContainer(spacing: 0) {
-                WidgetGridLayout {
-                    ForEach(model.widgets) { widget in
-                        if let instance = instances[widget.id] {
-                            InstanceWidget(instance: instance, snapshot: snapshots[widget.id], tile: tiles[widget.id], size: widget.size)
-                                .layoutValue(key: WidgetSizeKey.self, value: widget.size)
-                        }
+            WidgetGridLayout {
+                ForEach(model.widgets) { widget in
+                    if let instance = instances[widget.id] {
+                        InstanceWidget(instance: instance, snapshot: snapshots[widget.id], tile: tiles[widget.id], size: widget.size)
+                            .layoutValue(key: WidgetSizeKey.self, value: widget.size)
                     }
                 }
-                .animation(.smooth, value: model.widgets)
             }
+            .animation(.smooth, value: model.widgets)
             .padding(20)
         }
         .overlay {
@@ -119,7 +161,7 @@ struct InstanceWidget: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .clipShape(shape)
-        .glassEffect(.clear, in: shape)
+        .clearGlass(in: shape)
         .contentShape(shape)
         .onTapGesture(perform: open)
         .contextMenu { menu }

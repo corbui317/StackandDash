@@ -110,10 +110,12 @@ public enum WidgetGrid {
         public var size: WidgetSize
     }
 
-    /// As many columns of at least `cell` points as fit, never below two. They then stretch to both edges.
-    public static func columns(width: Double, cell: Double = 170, gap: Double = 14) -> Int {
+    /// An even number of columns of at least `cell` points, so medium and large widgets, two wide, reach the right edge.
+    /// Two until four fit, then four, six and so on. Two is the least, however narrow. They then stretch to both edges.
+    public static func columns(width: Double, cell: Double = 150, gap: Double = 14) -> Int {
         guard width.isFinite else { return 2 }
-        return max(2, Int((width + gap) / (cell + gap)))
+        let fit = Int((width + gap) / (cell + gap))
+        return max(2, fit - fit % 2)
     }
 
     /// Each widget takes the first place it fits, row by row, in order, so later small ones close up gaps.
