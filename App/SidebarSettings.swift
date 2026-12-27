@@ -28,7 +28,7 @@ struct SidebarSettings: View {
             }
             Divider()
             HStack {
-                Text("The Board is always at the top.").foregroundStyle(.secondary)
+                Text("Instances and Board are always at the top.").foregroundStyle(.secondary)
                 Spacer()
                 Button("Reset to Default") { model.changeSidebar { $0.reset() } }
             }

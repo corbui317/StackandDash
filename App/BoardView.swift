@@ -50,10 +50,7 @@ struct BoardView: View {
             }
         }
         }
-        .background {
-            LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.10), .teal.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }
+        .background { PageBackground() }
     }
 }
 
@@ -174,11 +171,20 @@ struct MonogramBadge: View {
 /// A tile's icon: the one the user picked, else the app's from dashboard-icons, else its letters on a tinted disc.
 struct TileIcon: View {
     @Environment(AppModel.self) private var model
-    let tile: Board.Tile
+    /// The Board tile's id, which a picked icon is saved under.
+    let id: String
+    let slug: String?
+    let monogram: String
     let tint: Color
     @State private var image: NSImage?
 
-    private var slug: String? { IconName.slug(kind: tile.kind, image: tile.image, name: tile.name) }
+    init(id: String, slug: String?, monogram: String, tint: Color) {
+        (self.id, self.slug, self.monogram, self.tint) = (id, slug, monogram, tint)
+    }
+
+    init(tile: Board.Tile, tint: Color) {
+        self.init(id: tile.id, slug: IconName.slug(kind: tile.kind, image: tile.image, name: tile.name), monogram: tile.monogram, tint: tint)
+    }
 
     var body: some View {
         Group {
@@ -188,11 +194,11 @@ struct TileIcon: View {
                     .background(tint.opacity(0.10), in: .rect(cornerRadius: 10))
                     .accessibilityHidden(true)
             } else {
-                MonogramBadge(text: tile.monogram, tint: tint)
+                MonogramBadge(text: monogram, tint: tint)
             }
         }
-        .task(id: "\(model.boardPrefs.customIcons[tile.id] ?? slug ?? "")-\(model.boardPrefs.downloadIcons)") {
-            if let name = model.boardPrefs.customIcons[tile.id] {
+        .task(id: "\(model.boardPrefs.customIcons[id] ?? slug ?? "")-\(model.boardPrefs.downloadIcons)") {
+            if let name = model.boardPrefs.customIcons[id] {
                 image = model.icons.custom(name).flatMap(NSImage.init(data:))
             } else if let slug {
                 image = await model.icons.icon(slug: slug, download: model.boardPrefs.downloadIcons).flatMap(NSImage.init(data:))

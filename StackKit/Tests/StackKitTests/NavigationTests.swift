@@ -28,9 +28,29 @@ struct NavigationTests {
         #expect(snapshot.hasServers)
     }
 
+    @Test func instancesIsTheStartingPlace() {
+        let navigation = Navigation()
+        #expect(navigation.selection == .instances)
+        #expect(navigation.showsInstances)
+        #expect(!navigation.showsBoard)
+        #expect(navigation.page == nil)
+    }
+
+    @Test func aPageOpenedFromAWidgetGoesBackToInstances() {
+        var navigation = Navigation()
+        navigation.open(.downloads, instance: UUID())
+        #expect(navigation.backPlace == .instances)
+        #expect(!navigation.showsInstances && !navigation.showsBoard)
+        navigation.back()
+        #expect(navigation.selection == .instances)
+        #expect(!navigation.canGoBack)
+    }
+
     @Test func aPageOpenedFromACardGoesBack() {
         var navigation = Navigation()
+        navigation.select(.board)
         navigation.open(.downloads)
+        #expect(navigation.backPlace == .board)
         #expect(navigation.page == .downloads)
         #expect(navigation.canGoBack)
         #expect(navigation.selection == nil)
@@ -54,7 +74,7 @@ struct NavigationTests {
         navigation.sidebarChanged([.streams])
         #expect(navigation.page == .streams)
         navigation.sidebarChanged([.downloads])
-        #expect(navigation.selection == .board)
+        #expect(navigation.selection == .instances)
         #expect(navigation.page == nil)
         navigation.select(.stack("nas/media"))
         navigation.sidebarChanged([.downloads])
@@ -87,6 +107,7 @@ struct NavigationTests {
         let card = snapshot.board!.sections[0].stacks[0].tiles[0].deck[0]
         #expect(card.instance == instance.id)
         var navigation = Navigation()
+        navigation.select(.board)
         navigation.open(.downloads, instance: card.instance)
         #expect(navigation.page == .downloads)
         #expect(navigation.instance == instance.id)
@@ -115,6 +136,10 @@ struct NavigationTests {
         #expect(navigation.instance == id)
         navigation.instancesChanged([UUID()])
         #expect(navigation.page == nil)
+        #expect(navigation.selection == .instances)
+        navigation.select(.board)
+        navigation.open(.streams, instance: id)
+        navigation.instancesChanged([])
         #expect(navigation.selection == .board)
     }
 

@@ -47,11 +47,13 @@ struct DeckTile: View {
         }
         .onHover { inside in
             // A single instance has nothing to flip, so the wheel must keep scrolling the board.
-            if inside, cards.count > 1 {
+            if inside, cards.count > 1, model.navigation.showsBoard {
                 flipper.start(canFlip: { [self] step in cards.indices.contains(index + step) }, flip: { [self] step in flip(step) })
             } else { flipper.stop() }
         }
         .onDisappear { flipper.stop() }
+        // The board stays mounted when hidden, so the pointer never "leaves": stop flipping, or what covers it can't scroll.
+        .onChange(of: model.navigation.showsBoard) { _, shown in if !shown { flipper.stop() } }
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in
             flip(direction == .increment ? 1 : -1)
@@ -62,8 +64,6 @@ struct DeckTile: View {
         // A deleted instance's card stays until the next refresh.
         guard let page = SidebarItem(kind: tile.kind),
               card.instance.map({ id in model.instances.contains { $0.id == id } }) ?? true else { return }
-        // The board stays mounted behind the page, so the pointer never "leaves": stop flipping, or the page can't scroll.
-        flipper.stop()
         model.navigation.open(page, instance: card.instance)
     }
 
@@ -99,14 +99,7 @@ struct CardFace: View {
             if card.figures.isEmpty {
                 Text(card.error ?? card.status.label).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 22) {
-                    ForEach(card.figures, id: \.label) { figure in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(figure.text).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                            Text(figure.label).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                FigureRow(figures: card.figures)
                 .opacity(card.error == nil ? 1 : 0.5)
             }
             if let dots {
@@ -125,6 +118,22 @@ struct CardFace: View {
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(dots.map { "\(card.name), card \($0.index + 1) of \($0.cards.count), \(card.status.label)" } ?? "\(card.name), \(card.status.label)")
+    }
+}
+
+/// Key numbers side by side, each over its label.
+struct FigureRow: View {
+    let figures: [Figure]
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 22) {
+            ForEach(figures, id: \.label) { figure in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(figure.text).font(.title2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    Text(figure.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        }
     }
 }
 

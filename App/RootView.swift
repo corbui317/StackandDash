@@ -37,12 +37,16 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
 
+    @AppStorage("sidebarHidden") private var sidebarHidden = false
+
     private var page: SidebarItem? { model.navigation.page }
 
     var body: some View {
-        NavigationSplitView {
+        // The split view brings its own toggle button; only its state is kept here.
+        NavigationSplitView(columnVisibility: Binding(get: { sidebarHidden ? .detailOnly : .all }, set: { sidebarHidden = $0 == .detailOnly })) {
             sidebar
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
+            // Capped, so that two widget columns always have room for their text.
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 280)
         } detail: {
             Group {
                 if model.instances.isEmpty {
@@ -59,20 +63,21 @@ struct RootView: View {
                         ForEach(model.snapshot.unreachableHosts, id: \.self) { HostBanner(host: $0) }
                         ZStack {
                             // Always alive, so its scroll position survives a visit to a page.
-                            BoardView().opacity(page == nil ? 1 : 0).allowsHitTesting(page == nil).accessibilityHidden(page != nil)
-                            if let page { pageView(page) }
+                            let board = model.navigation.showsBoard
+                            BoardView().opacity(board ? 1 : 0).allowsHitTesting(board).accessibilityHidden(!board)
+                            if let page { pageView(page) } else if model.navigation.showsInstances { InstancesView() }
                         }
                     }
                 }
             }
-            .navigationTitle(model.instances.first { $0.id == model.navigation.instance }?.name ?? page?.title ?? "Board")
+            .navigationTitle(model.instances.first { $0.id == model.navigation.instance }?.name ?? page?.title ?? (model.navigation.showsInstances ? "Instances" : "Board"))
             .toolbar {
-                if model.navigation.canGoBack {
+                if let back = model.navigation.backPlace {
                     ToolbarItem(placement: .navigation) {
-                        Button("Board", systemImage: "chevron.backward") { model.navigation.back() }
+                        Button(back == .board ? "Board" : "Instances", systemImage: "chevron.backward") { model.navigation.back() }
                     }
                 }
-                if page == nil {
+                if model.navigation.showsBoard {
                     ToolbarItem {
                         Picker("Show", selection: Binding(get: { model.filter }, set: { model.filter = $0 })) {
                             ForEach(BoardFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -104,6 +109,7 @@ struct RootView: View {
         // Keyboard selection and clicks on another row come through here; `jumpRow` also covers a click on the selected one.
         let selection = Binding(get: { model.navigation.selection }, set: { if let place = $0 { model.navigation.select(place) } })
         return List(selection: selection) {
+            Label("Instances", systemImage: "rectangle.3.group").tag(Navigation.Place.instances)
             Label("Board", systemImage: "square.grid.2x2").tag(Navigation.Place.board)
             // Neighbouring pages share one "Apps" section, wherever the user put the Servers group.
             let groups = sidebarGroups

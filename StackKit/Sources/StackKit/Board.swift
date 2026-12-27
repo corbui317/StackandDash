@@ -257,7 +257,7 @@ extension Board.Tile {
     }
 
     /// Up to two capitals: "plex" -> "P", "radarr-4k" -> "R4".
-    static func monogram(_ name: String) -> String {
+    public static func monogram(_ name: String) -> String {
         let words = name.split { !$0.isLetter && !$0.isNumber }
         return String(words.prefix(2).compactMap(\.first)).uppercased()
     }

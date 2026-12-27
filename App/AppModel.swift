@@ -80,6 +80,13 @@ final class AppModel {
         change(&boardPrefs.sidebar)
     }
 
+    /// The Instances page's widgets, in order.
+    var widgets: [InstanceLayout.Widget] { boardPrefs.instanceLayout.widgets(instances.map(\.id)) }
+
+    func changeLayout(_ change: (inout InstanceLayout, [UUID]) -> Void) {
+        change(&boardPrefs.instanceLayout, instances.map(\.id))
+    }
+
     func setDownloadIcons(_ on: Bool) {
         boardPrefs.downloadIcons = on
     }
@@ -232,6 +239,8 @@ final class AppModel {
             errorMessage = error.localizedDescription
             return
         }
+        // Only here: an unreadable services file also lists no instances, and must not wipe the layout.
+        boardPrefs.instanceLayout.delete(instance.id)
         Task { await refresh() }
     }
 }

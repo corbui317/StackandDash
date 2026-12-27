@@ -1,0 +1,168 @@
+import StackKit
+import SwiftUI
+
+/// The soft colour that shows through the glass.
+struct PageBackground: View {
+    var body: some View {
+        LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.10), .teal.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+    }
+}
+
+/// The home page: a glass widget per instance, in the user's sizes and order.
+struct InstancesView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let instances = Dictionary(model.instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let snapshots = Dictionary(model.snapshot.instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let tiles = tiles
+        ScrollView {
+            // No blending: each widget is its own pane.
+            GlassEffectContainer(spacing: 0) {
+                WidgetGridLayout {
+                    ForEach(model.widgets) { widget in
+                        if let instance = instances[widget.id] {
+                            InstanceWidget(instance: instance, snapshot: snapshots[widget.id], tile: tiles[widget.id], size: widget.size)
+                                .layoutValue(key: WidgetSizeKey.self, value: widget.size)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background { PageBackground() }
+    }
+
+    /// The Board's tile for each instance, so that a widget shows the same icon.
+    private var tiles: [UUID: Board.Tile] {
+        var out: [UUID: Board.Tile] = [:]
+        for tile in model.snapshot.board?.sections.flatMap(\.stacks).flatMap(\.tiles) ?? [] {
+            for id in tile.cards.compactMap(\.instance) { out[id] = tile }
+        }
+        return out
+    }
+}
+
+private struct WidgetSizeKey: LayoutValueKey {
+    static let defaultValue = WidgetSize.medium
+}
+
+/// Lays widgets out on StackKit's grid: square cells in columns that reach both edges.
+struct WidgetGridLayout: Layout {
+    var gap: CGFloat = 14
+
+    private func frames(width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        let columns = WidgetGrid.columns(width: width, gap: gap)
+        let side = max(0, (width - gap * CGFloat(columns - 1)) / CGFloat(columns))
+        func length(_ cells: Int) -> CGFloat { CGFloat(cells) * (side + gap) - gap }
+        return WidgetGrid.pack(subviews.map { $0[WidgetSizeKey.self] }, columns: columns).map { cell in
+            CGRect(x: CGFloat(cell.column) * (side + gap), y: CGFloat(cell.row) * (side + gap),
+                   width: length(cell.size.columns), height: length(cell.size.rows))
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let proposed = proposal.replacingUnspecifiedDimensions().width
+        let width = proposed.isFinite ? proposed : 0
+        return CGSize(width: width, height: frames(width: width, subviews).map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews)) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
+/// One instance: its name, a status dot and what StackKit says it should show at this size.
+struct InstanceWidget: View {
+    @Environment(AppModel.self) private var model
+    let instance: Instance
+    /// nil until the first check.
+    let snapshot: InstanceSnapshot?
+    let tile: Board.Tile?
+    let size: WidgetSize
+
+    var body: some View {
+        let content = snapshot?.widget ?? .waiting
+        let color = snapshot?.status.color ?? .gray
+        let shape = RoundedRectangle(cornerRadius: 22)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                icon(color)
+                Text(instance.name).font(.headline).lineLimit(1)
+                Spacer(minLength: 0)
+                Circle().fill(color).frame(width: 9, height: 9)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                if !content.figures.isEmpty {
+                    FigureRow(figures: Array(content.figures.prefix(size == .small ? 1 : 2)))
+                }
+                if size == .large, !content.rows.isEmpty {
+                    WidgetRows(rows: content.rows)
+                } else if size != .small || content.figures.isEmpty {
+                    Text(content.activity).font(.callout).foregroundStyle(.secondary).lineLimit(content.figures.isEmpty ? 3 : 1)
+                }
+            }
+            // Old data, from before the last check failed.
+            .opacity(snapshot?.error == nil || snapshot?.data == nil ? 1 : 0.5)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipShape(shape)
+        .glassEffect(.clear, in: shape)
+        .contentShape(shape)
+        .onTapGesture(perform: open)
+        .focusable()
+        .onKeyPress(keys: [.return, .space]) { _ in open(); return .handled }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(([instance.name, snapshot?.status.label ?? "Not checked yet"]
+            + content.figures.map { "\($0.label) \($0.text)" } + [content.activity]).joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, open)
+    }
+
+    @ViewBuilder private func icon(_ color: Color) -> some View {
+        if let tile {
+            TileIcon(tile: tile, tint: color)
+        } else {
+            TileIcon(id: "app/\(instance.id)", slug: IconName.slug(kind: instance.kind, image: "", name: instance.name),
+                     monogram: Board.Tile.monogram(instance.name), tint: color)
+        }
+    }
+
+    private func open() {
+        guard let page = SidebarItem(kind: instance.kind) else { return }
+        model.navigation.open(page, instance: instance.id)
+    }
+}
+
+/// As many rows as the height left over holds.
+struct WidgetRows: View {
+    let rows: [WidgetContent.Row]
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            // Longest first. No widget is tall enough for more than the cap.
+            ForEach((0...min(rows.count, 30)).reversed(), id: \.self) { count in
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(rows.prefix(count).enumerated()), id: \.offset) { row($0.element) }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func row(_ row: WidgetContent.Row) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(row.title).lineLimit(1)
+                Spacer(minLength: 8)
+                if let detail = row.detail { Text(detail).foregroundStyle(.secondary).lineLimit(1) }
+            }
+            .font(.callout)
+            if let progress = row.progress { ProgressView(value: progress).controlSize(.small) }
+        }
+    }
+}
