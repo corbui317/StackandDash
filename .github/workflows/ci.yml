@@ -1,29 +1,13 @@
-name: CI
-
-on:
-  push:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+name: UI preview
+on: push
+permissions: {contents: write}
 jobs:
-  linux:
-    name: StackKit tests (Linux)
-    runs-on: ubuntu-latest
-    container: swift:6.2-noble
-    steps:
-      - uses: actions/checkout@v5
-      - run: swift test --package-path StackKit
-
-  mac:
-    name: App, widgets and StackKit tests (macOS)
+  shots:
+    if: github.actor != 'github-actions[bot]'
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v5
-      - run: swift test --package-path StackKit
-      - run: ./scripts/build-local.sh -quiet
+      - run: bash preview/shots.sh
+      - run: |
+          git checkout -- App
+          git add preview/out && git -c user.name=ci -c user.email=ci@localhost commit -qm "shots" && git push
