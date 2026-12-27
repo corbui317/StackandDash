@@ -33,10 +33,7 @@ defaults write com.apple.universalaccess reduceTransparency -bool false
 sudo defaults write /Users/runner/Library/Preferences/com.apple.universalaccess.plist reduceTransparency -bool false; sudo chown runner /Users/runner/Library/Preferences/com.apple.universalaccess.plist
 killall cfprefsd; sleep 1; defaults read com.apple.universalaccess; killall Dock SystemUIServer ControlCenter universalaccessd; sleep 3
 swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)'
-shot home home 1200 NO false x
 shot tight home 910 NO false x
-shot narrow home 760 NO false x
-shot hidden home 1400 YES false x
 shot dark home 1200 NO true x
-shot detail detail 1200 NO false x
-shot add add 1200 NO false x
+shot home home 1200 NO false x
+shot detail detail 1200 NO true x
