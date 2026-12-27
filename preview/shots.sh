@@ -50,33 +50,16 @@ snap(){ screencapture -x -t jpg preview/out/$1.jpg; echo "PROBE $1 $(stat -f %z 
 stop(){ osascript -e 'tell application "StacknDash" to quit'; sleep 1; pkill -x StacknDash; sleep 2; }
 SE='tell application "System Events" to tell process "StacknDash"'
 export N=5
-mac false; THEME=dark python3 preview/seed.py
-start home
-osascript -e "$SE to keystroke \",\" using command down"; sleep 2; snap settings-dark
-osascript -e "$SE to keystroke \"w\" using command down"; sleep 1
-osascript -e "$SE to click menu bar item 1 of menu bar 2"; sleep 2; snap menu-dark
-osascript -e "$SE to key code 53"; sleep 1
-osascript -e "$SE to get description of every button of toolbar 1 of window 1" -e "$SE to get help of every button of toolbar 1 of window 1" 2>&1 | sed 's/^/PROBE /'
-osascript <<'O' 2>&1 | sed 's/^/PROBE click /'
-tell application "System Events" to tell process "StacknDash"
-  repeat with e in (entire contents of window 1)
-    try
-      if (class of e is button) and ((description of e contains "Light") or (name of e contains "Light")) then
-        click e
-        return "clicked"
-      end if
-    end try
-  end repeat
-  return "not found"
-end tell
+
+cat > /tmp/c.swift <<'O'
+import CoreGraphics; import Foundation
+let p = CGPoint(x: Double(CommandLine.arguments[1])!, y: Double(CommandLine.arguments[2])!)
+for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap); usleep(150000) }
 O
-sleep 3; snap switched-to-light
-echo "PROBE saved $(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/Library/Application Support/board.json')))['theme'])")"
-stop
-mac true; THEME=light python3 preview/seed.py
-start board; snap board-light
-osascript -e "$SE to keystroke \",\" using command down"; sleep 2; snap settings-light
-osascript -e "$SE to keystroke \"w\" using command down"; sleep 1
-osascript -e "$SE to click menu bar item 1 of menu bar 2"; sleep 2; snap menu-light; stop
-start containers; snap containers-light; stop
-mac false; EMPTY=1 python3 preview/seed.py; start home; snap setup-dark; stop
+swiftc -o /tmp/c /tmp/c.swift
+saved(){ echo "PROBE saved $(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/Library/Application Support/board.json'))).get('theme'))")"; }
+mac false; THEME=dark python3 preview/seed.py; start home
+/tmp/c 1496 176; sleep 2; snap live-light; saved
+/tmp/c 1496 176; sleep 2; snap live-dark; saved
+/tmp/c 1496 176; sleep 1; stop; start home; snap relaunch-light; saved
+/tmp/c 800 420; sleep 2; snap opened-by-click; stop
