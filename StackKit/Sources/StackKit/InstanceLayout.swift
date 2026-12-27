@@ -118,6 +118,9 @@ public enum WidgetGrid {
         return max(2, fit - fit % 2)
     }
 
+    /// Rows are as tall as a column is wide, up to a limit, so wide columns don't make one widget fill the window.
+    public static func rowHeight(column: Double) -> Double { min(column, 170) }
+
     /// Each widget takes the first place it fits, row by row, in order, so later small ones close up gaps.
     public static func pack(_ sizes: [WidgetSize], columns: Int) -> [Cell] {
         let columns = max(2, columns)

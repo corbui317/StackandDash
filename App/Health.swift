@@ -92,17 +92,19 @@ struct AppPage<AppData, Content: View>: View {
             }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    // A widget can be opened before the first check has put its instance in the snapshot.
-                    if instances.isEmpty {
-                        Text(WidgetContent.waiting.activity).foregroundStyle(.secondary).glassPanel()
-                    }
-                    ForEach(instances) { instance in
-                        InstanceHeader(instance: instance).font(.headline).glassPanel()
-                        if let all = instance.data {
-                            if let own = data(all) { content(instance, own).opacity(instance.error == nil ? 1 : 0.5) }
-                        } else {
-                            Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled).glassPanel()
+                GlassEffectContainer(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        // A widget can be opened before the first check has put its instance in the snapshot.
+                        if instances.isEmpty {
+                            Text(WidgetContent.waiting.activity).foregroundStyle(.secondary).glassPanel()
+                        }
+                        ForEach(instances) { instance in
+                            InstanceHeader(instance: instance).font(.headline).glassPanel()
+                            if let all = instance.data {
+                                if let own = data(all) { content(instance, own).opacity(instance.error == nil ? 1 : 0.5) }
+                            } else {
+                                Text(instance.error ?? instance.status.label).foregroundStyle(.secondary).textSelection(.enabled).glassPanel()
+                            }
                         }
                     }
                 }

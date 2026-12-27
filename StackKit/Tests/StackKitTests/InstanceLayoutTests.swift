@@ -117,6 +117,12 @@ struct InstanceLayoutTests {
         }
     }
 
+    @Test func rowsFollowTheColumnWidthUpToALimit() {
+        #expect(WidgetGrid.rowHeight(column: 150) == 150)
+        #expect(WidgetGrid.rowHeight(column: 170) == 170)
+        #expect(WidgetGrid.rowHeight(column: 313) == 170)
+    }
+
     @Test func laterSmallOnesFillGaps() {
         let cells = WidgetGrid.pack([.small, .large, .medium, .small], columns: 3)
         #expect(cells.map { [$0.column, $0.row] } == [[0, 0], [1, 0], [0, 2], [0, 1]])
