@@ -3,11 +3,15 @@ printf '<?xml version="1.0"?><plist version="1.0"><dict/></plist>' > preview/non
 python3 - <<'P'
 p='App/AppModel.swift'; s=open(p).read()
 s=s.replace("    func startPolling() {\n","    func startPolling() {\n        if ProcessInfo.processInfo.environment[\"SHOT\"] != nil { return }\n",1)
-s=s.replace("        startPolling()\n    }\n","        startPolling()\n        if ProcessInfo.processInfo.environment[\"SHOT\"] == \"detail\", let i = instances.first { navigation.open(.downloads, instance: i.id) }\n    }\n",1)
+s=s.replace("        startPolling()\n    }\n","        startPolling()\n        if ProcessInfo.processInfo.environment[\"SHOT\"] == \"detail\", let i = instances.first { navigation.open(.downloads, instance: i.id) }\n        if let v = ProcessInfo.processInfo.environment[\"SHOT\"] { if v == \"board\" { navigation.select(.board) } else if let p = SidebarItem(rawValue: v) { navigation.select(.page(p)) } }\n    }\n",1)
 open(p,'w').write(s)
 p='App/StacknDashApp.swift'; s=open(p).read()
 s=s.replace("        .defaultLaunchBehavior(model.launchesIntoSetup ? .suppressed : .automatic)","        .defaultLaunchBehavior(.presented)\n        .restorationBehavior(.disabled)\n        .defaultSize(width: Double(ProcessInfo.processInfo.environment[\"W\"] ?? \"1200\")!, height: 720)",1)
 open(p,'w').write(s)
+p='App/Health.swift'; s=open(p).read()
+k='        .labeledContentStyle(SpreadLabeledContentStyle())'
+assert k in s
+s=s.replace(k,k+'\n        .defaultScrollAnchor(ProcessInfo.processInfo.environment["GLASS"] == "bottom" ? .bottom : .top)',1); open(p,'w').write(s)
 p='App/RootView.swift'; s=open(p).read()
 assert 'var adding: AddStep?' in s
 s=s.replace('var adding: AddStep?','var adding: AddStep? = ProcessInfo.processInfo.environment["SHOT"] == "add" ? .panel : nil')
@@ -33,7 +37,11 @@ defaults write com.apple.universalaccess reduceTransparency -bool false
 sudo defaults write /Users/runner/Library/Preferences/com.apple.universalaccess.plist reduceTransparency -bool false; sudo chown runner /Users/runner/Library/Preferences/com.apple.universalaccess.plist
 killall cfprefsd; sleep 1; defaults read com.apple.universalaccess; killall Dock SystemUIServer ControlCenter universalaccessd; sleep 3
 swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)'
-shot tight home 910 NO false x
-shot dark home 1200 NO true x
 shot home home 1200 NO false x
-shot detail detail 1200 NO true x
+shot board board 1200 NO false x
+shot downloads downloads 1200 NO false x
+shot containers containers 1200 NO false x
+shot bottom containers 1200 NO false bottom
+shot system system 1200 NO false x
+shot history history 1200 NO false x
+shot add add 1200 NO false x
