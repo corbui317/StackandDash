@@ -75,6 +75,9 @@ struct RootView: View {
                     }
                 }
             }
+            // One background for every state and page here; the pages above it are see-through.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { PageBackground() }
             .navigationTitle(model.instances.first { $0.id == model.navigation.instance }?.name ?? page?.title ?? (model.navigation.showsInstances ? "Instances" : "Board"))
             .toolbar {
                 if let back = model.navigation.backPlace {
@@ -98,6 +101,8 @@ struct RootView: View {
             .modifier(AddSheets(step: $adding))
         }
         .frame(minWidth: 760, minHeight: 440)
+        // The dashboard is designed dark, whatever the Mac is set to. Settings and setup follow the system.
+        .preferredColorScheme(.dark)
         .onChange(of: model.instances.map(\.id), initial: true) { _, ids in model.navigation.instancesChanged(ids) }
         .background {
             // A separate view, because two alerts on one view shadow each other.

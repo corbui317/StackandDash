@@ -13,13 +13,15 @@ struct ContainersView: View {
                     }
                 }
             }
-            PageSection(data.komodo == nil ? nil : "Containers") {
-                ForEach(instance.listedContainers) { row in
-                    let c = row.container
-                    RestartableRow(instance: instance, name: c.name,
-                                   detail: [row.server, c.status.isEmpty ? c.state : c.status].compactMap { $0 }.joined(separator: " · "),
-                                   running: c.isRunning, updateAvailable: c.updateAvailable == true,
-                                   action: row.restart)
+            if !instance.listedContainers.isEmpty {
+                PageSection(data.komodo == nil ? nil : "Containers") {
+                    ForEach(instance.listedContainers) { row in
+                        let c = row.container
+                        RestartableRow(instance: instance, name: c.name,
+                                       detail: [row.server, c.status.isEmpty ? c.state : c.status].compactMap { $0 }.joined(separator: " · "),
+                                       running: c.isRunning, updateAvailable: c.updateAvailable == true,
+                                       action: row.restart)
+                    }
                 }
             }
         }

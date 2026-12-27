@@ -17,24 +17,16 @@ struct DeckTile: View {
     var body: some View {
         let card = cards[index]
         let shape = RoundedRectangle(cornerRadius: 22)
-        ZStack(alignment: .top) {
-            ForEach((1...max(peeks, 1)).reversed(), id: \.self) { depth in
-                if depth <= peeks {
-                    shape.fill(.thinMaterial).overlay(shape.strokeBorder(.white.opacity(0.25)))
-                        .frame(height: 96)
-                        .scaleEffect(x: 1 - CGFloat(depth) * 0.045, anchor: .top)
-                        .offset(y: CGFloat(depth) * 8)
-                        .accessibilityHidden(true)
-                }
-            }
+        ZStack {
             CardFace(tile: tile, card: card, dots: cards.count > 1 ? (cards, index) : nil)
                 .id(card.id)
                 .onTapGesture { open(card) }
                 .accessibilityAddTraits(.isButton)
                 .transition(.push(from: forward ? .trailing : .leading))
-                .clipShape(shape)
-                .glassEffect(.regular.tint(card.status.color.opacity(0.14)), in: shape)
         }
+        .clipShape(shape)
+        .clearGlass(in: shape)
+        .background { edges(shape) }
         .padding(.bottom, CGFloat(peeks) * 8)
         .overlay(alignment: .topTrailing) {
             // A problem on a card that isn't on top must still show.
@@ -58,6 +50,25 @@ struct DeckTile: View {
         .accessibilityAdjustableAction { direction in
             flip(direction == .increment ? 1 : -1)
         }
+    }
+
+    /// The other cards peeking out below. Cut away behind the front card, which is clear and would show them.
+    private func edges(_ shape: RoundedRectangle) -> some View {
+        ZStack {
+            ForEach((0..<peeks).reversed(), id: \.self) { i in
+                shape.fill(.white.opacity(0.08)).overlay(shape.strokeBorder(.white.opacity(0.25)))
+                    .scaleEffect(x: 1 - CGFloat(i + 1) * 0.045)
+                    .offset(y: CGFloat(i + 1) * 8)
+            }
+        }
+        .mask {
+            ZStack {
+                Rectangle().padding(-30)
+                shape.blendMode(.destinationOut)
+            }
+            .compositingGroup()
+        }
+        .accessibilityHidden(true)
     }
 
     private func open(_ card: Board.Card) {

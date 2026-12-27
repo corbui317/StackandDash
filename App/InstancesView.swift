@@ -1,21 +1,18 @@
 import StackKit
 import SwiftUI
 
-/// The soft colour that shows through the glass.
+/// The soft colour that shows through the glass, behind the main window's detail area, which is always dark.
 struct PageBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        let dark = scheme == .dark
-        LinearGradient(colors: [.blue.opacity(dark ? 0.30 : 0.32), .purple.opacity(dark ? 0.24 : 0.26), .teal.opacity(dark ? 0.24 : 0.30)],
+        LinearGradient(colors: [.blue.opacity(0.30), .purple.opacity(0.24), .teal.opacity(0.24)],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
             .ignoresSafeArea()
     }
 }
 
 extension View {
-    /// The pane behind widgets and detail panels. Under Reduce Transparency clear glass turns into a dark grey slab,
-    /// so regular glass, which is solid there, is used instead.
+    /// The pane behind everything on a page: widgets, panels and the Board's tiles. Under Reduce Transparency clear
+    /// glass turns into a dark grey slab, so regular glass, which is solid there, is used instead.
     func clearGlass(in shape: some Shape) -> some View { modifier(ClearGlass(shape: shape)) }
 }
 
@@ -54,7 +51,6 @@ struct InstancesView: View {
                 ContentUnavailableView("No widgets on this page", systemImage: "rectangle.3.group", description: Text("Press + to put one back."))
             }
         }
-        .background { PageBackground() }
     }
 
     /// The Board's tile for each instance, so that a widget shows the same icon.

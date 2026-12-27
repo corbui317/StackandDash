@@ -50,7 +50,6 @@ struct BoardView: View {
             }
         }
         }
-        .background { PageBackground() }
     }
 }
 
@@ -116,22 +115,21 @@ struct StackRowView: View {
                     .font(.subheadline)
             }
             if !model.boardPrefs.collapsed.contains(stack.id) {
-                GlassEffectContainer(spacing: 12) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12, alignment: .top)], spacing: 12) {
-                        ForEach(stack.tiles) { tile in
-                            Group { if tile.isApp { DeckTile(tile: tile) } else { BasicTile(tile: tile) } }
-                                .contextMenu {
-                                    let hidden = model.boardPrefs.hiddenTiles.contains(tile.id)
-                                    Button(hidden ? "Show" : "Hide", systemImage: hidden ? "eye" : "eye.slash") { model.toggle(\.hiddenTiles, tile.id) }
-                                    Button("Choose icon…", systemImage: "photo") { iconFor = tile.id }
-                                    if model.boardPrefs.customIcons[tile.id] != nil {
-                                        Button("Remove custom icon", systemImage: "photo.badge.minus") { model.clearCustomIcon(for: tile.id) }
-                                    }
-                                    if !tile.isApp, let target = tile.restart, !model.isReadOnly(target.instance) {
-                                        Button("Restart…", systemImage: "arrow.clockwise") { restarting = (tile.name, target) }
-                                    }
+                // No GlassEffectContainer: in dark mode it smudges grey into the gaps between tiles.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 12, alignment: .top)], spacing: 12) {
+                    ForEach(stack.tiles) { tile in
+                        Group { if tile.isApp { DeckTile(tile: tile) } else { BasicTile(tile: tile) } }
+                            .contextMenu {
+                                let hidden = model.boardPrefs.hiddenTiles.contains(tile.id)
+                                Button(hidden ? "Show" : "Hide", systemImage: hidden ? "eye" : "eye.slash") { model.toggle(\.hiddenTiles, tile.id) }
+                                Button("Choose icon…", systemImage: "photo") { iconFor = tile.id }
+                                if model.boardPrefs.customIcons[tile.id] != nil {
+                                    Button("Remove custom icon", systemImage: "photo.badge.minus") { model.clearCustomIcon(for: tile.id) }
                                 }
-                        }
+                                if !tile.isApp, let target = tile.restart, !model.isReadOnly(target.instance) {
+                                    Button("Restart…", systemImage: "arrow.clockwise") { restarting = (tile.name, target) }
+                                }
+                            }
                     }
                 }
             }
@@ -228,7 +226,7 @@ struct BasicTile: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(tint.opacity(up ? 0.06 : 0.0)), in: .rect(cornerRadius: 18))
+        .clearGlass(in: RoundedRectangle(cornerRadius: 18))
         .opacity(up ? 1 : 0.75)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(tile.name), \(up ? "running" : tile.isRunning ? "server offline" : "stopped")")
@@ -255,6 +253,6 @@ struct SuggestionsView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(.blue.opacity(0.08)), in: .rect(cornerRadius: 18))
+        .clearGlass(in: RoundedRectangle(cornerRadius: 18))
     }
 }
