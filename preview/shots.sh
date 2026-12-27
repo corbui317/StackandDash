@@ -41,11 +41,12 @@ killall cfprefsd; sleep 1; defaults read com.apple.universalaccess; killall Dock
 swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)'
 
 
-one(){ # label, launch method
-  if [ $2 = open ]; then open --env SHOT=home --env W=1200 .build/xcode/Build/Products/Debug/StacknDash.app; else SHOT=home W=1200 $B -sidebarHidden NO >/dev/null 2>&1 & fi
-  sleep 6; screencapture -x -t jpg /tmp/x.jpg; z=$(stat -f %z /tmp/x.jpg); [ $z -gt 110000 ] && r=WINDOW || r=NONE
-  echo "PROBE $V $1 $2 $r $z"
-  if [ $3 = quit ]; then osascript -e 'tell application "StacknDash" to quit'; else pkill -x StacknDash; fi; sleep 2; }
-[ "$V" = nokomodo ] && export NOKOMODO=1
+
+mkdir -p preview/out
+one(){ # name mode glass
+  open --env SHOT=$2 --env W=1200 --env GLASS=$3 .build/xcode/Build/Products/Debug/StacknDash.app
+  sleep 7; screencapture -x -t jpg preview/out/$1.jpg; echo "PROBE $1 $(stat -f %z preview/out/$1.jpg)"; osascript -e 'tell application "StacknDash" to quit'; pkill -x StacknDash; sleep 2; }
+export N=300
 python3 preview/seed.py
-one first direct kill; one afterkill direct kill; one afterkill open quit; one afterquit open quit; one afterquit open quit; one afterquit direct kill
+one home home x; one board board x; one downloads downloads x; one containers containers x; one bottom containers bottom; one system system x; one history history x; one add add x
+python3 preview/seed.py; one reseeded home x
