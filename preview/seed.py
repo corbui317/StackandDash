@@ -19,7 +19,7 @@ u4=str(uuid.UUID(int=5)).upper()
 cs=[dict(id=str(i),source=u4,serverID='s',name=f'container-{i}',image='x/app',state='running',status='Up 3 days',ports=[],isRunning=True) for i in range(14)]
 add(4,'glances','NAS','large',dict(glances=dict(cpu=23,memory=61,disks=[dict(mount='/mnt/media',percent=92),dict(mount='/',percent=40)],received=4e6,sent=1e6,history=[dict(date=now-3600*i,cpu=20+i%7*5,memory=60,received=1e6*i,sent=1e5*i) for i in range(24)])))
 add(5,'sonarr','Sonarr','medium',dict(arr=dict(queue=[],calendar=[],missing=[],health=['Indexer unavailable'])))
-add(6,'seerr','Overseerr','medium',dict(seerr=dict(pending=[dict(id=1,title='Requested Film',requestedBy='Alex',state='Pending')],recent=[])))
+add(6,'seerr','Overseerr','medium',dict(seerr=dict(pending=[dict(id=1,title='Requested Film',requestedBy='Alex',state='Pending',media='movie/1',titleResolved=True)],recent=[])))
 add(7,'radarr','Radarr','medium',None,'unreachable','Could not connect to the server.')
 json.dump(I,open(d+'/instances.json','w')); json.dump(dict(date=now,instances=S),open(d+'/snapshot.json','w'))
 json.dump(dict(setup='finished',downloadIcons=True,instanceLayout=dict(order=L,removed=[])),open(d+'/board.json','w'))
