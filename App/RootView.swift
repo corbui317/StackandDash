@@ -96,13 +96,16 @@ struct RootView: View {
                 if model.navigation.showsInstances {
                     ToolbarItem { Button("Add", systemImage: "plus") { adding = .panel }.help("Add to the page") }
                 }
+                ToolbarItem {
+                    let dark = model.boardPrefs.theme == .dark
+                    Button(dark ? "Switch to Light" : "Switch to Dark", systemImage: dark ? "sun.max" : "moon") { model.setTheme(dark ? .light : .dark) }
+                        .help(dark ? "Switch to Light" : "Switch to Dark")
+                }
                 ToolbarItem { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } } }
             }
             .modifier(AddSheets(step: $adding))
         }
         .frame(minWidth: 760, minHeight: 440)
-        // The dashboard is designed dark, whatever the Mac is set to. Settings and setup follow the system.
-        .preferredColorScheme(.dark)
         .onChange(of: model.instances.map(\.id), initial: true) { _, ids in model.navigation.instancesChanged(ids) }
         .background {
             // A separate view, because two alerts on one view shadow each other.

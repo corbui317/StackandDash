@@ -8,7 +8,8 @@
 		A10000000000000000000002 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StacknDashWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
 		A10000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
-		A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004, A10000000000000000000006); sourceTree = "<group>"; };
+		A10000000000000000000030 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		A10000000000000000000005 = {isa = PBXGroup; children = (A10000000000000000000003, A10000000000000000000004, A10000000000000000000030, A10000000000000000000006); sourceTree = "<group>"; };
 		A10000000000000000000006 = {isa = PBXGroup; children = (A10000000000000000000001, A10000000000000000000002); name = Products; sourceTree = "<group>"; };
 		A10000000000000000000007 = {isa = XCLocalSwiftPackageReference; relativePath = StackKit; };
 		A10000000000000000000008 = {isa = XCSwiftPackageProductDependency; productName = StackKit; };
@@ -30,7 +31,7 @@
 			buildConfigurationList = A10000000000000000000018;
 			buildPhases = (A1000000000000000000000E, A1000000000000000000000C, A10000000000000000000010, A10000000000000000000013);
 			dependencies = (A10000000000000000000015);
-			fileSystemSynchronizedGroups = (A10000000000000000000003);
+			fileSystemSynchronizedGroups = (A10000000000000000000003, A10000000000000000000030);
 			name = StacknDash;
 			packageProductDependencies = (A10000000000000000000008);
 			productName = StacknDash;
@@ -41,7 +42,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A10000000000000000000019;
 			buildPhases = (A1000000000000000000000F, A1000000000000000000000D, A10000000000000000000011);
-			fileSystemSynchronizedGroups = (A10000000000000000000004);
+			fileSystemSynchronizedGroups = (A10000000000000000000004, A10000000000000000000030);
 			name = StacknDashWidgets;
 			packageProductDependencies = (A10000000000000000000009);
 			productName = StacknDashWidgets;

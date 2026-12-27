@@ -10,7 +10,15 @@ final class AppModel {
     var errorMessage: String?
     /// Every change is saved here and nowhere else.
     private(set) var boardPrefs = BoardPrefs() {
-        didSet { if boardPrefs != oldValue { saveBoardPrefs() } }
+        didSet {
+            guard boardPrefs != oldValue else { return }
+            saveBoardPrefs()
+            // Saved first: the widgets read the theme from the file.
+            if boardPrefs.theme != oldValue.theme {
+                boardPrefs.theme.apply()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
     }
     /// Set when board.json is unreadable and could not be moved aside.
     private var boardPrefsBlocked = false
@@ -85,6 +93,10 @@ final class AppModel {
 
     func changeLayout(_ change: (inout InstanceLayout, [UUID]) -> Void) {
         change(&boardPrefs.instanceLayout, instances.map(\.id))
+    }
+
+    func setTheme(_ theme: Theme) {
+        boardPrefs.theme = theme
     }
 
     func setDownloadIcons(_ on: Bool) {

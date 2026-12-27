@@ -56,7 +56,8 @@ struct DeckTile: View {
     private func edges(_ shape: RoundedRectangle) -> some View {
         ZStack {
             ForEach((0..<peeks).reversed(), id: \.self) { i in
-                shape.fill(.white.opacity(0.08)).overlay(shape.strokeBorder(.white.opacity(0.25)))
+                // Primary, so the edges are light on dark and dark on light.
+                shape.fill(.primary.opacity(0.08)).overlay(shape.strokeBorder(.primary.opacity(0.22)))
                     .scaleEffect(x: 1 - CGFloat(i + 1) * 0.045)
                     .offset(y: CGFloat(i + 1) * 8)
             }

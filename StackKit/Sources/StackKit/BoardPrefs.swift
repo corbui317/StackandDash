@@ -3,6 +3,9 @@ import Foundation
 /// How the first-run setup ended. Absent until the wizard is finished or skipped.
 public enum SetupState: String, Codable, Sendable { case finished, skipped }
 
+/// The look of the app and its widgets, whatever the Mac's appearance.
+public enum Theme: String, Codable, Sendable { case dark, light }
+
 /// What the user chose about the board. Lives in the shared App Group; holds no secrets.
 public struct BoardPrefs: Codable, Equatable, Sendable {
     /// Deck tile id -> id of the card left on top.
@@ -22,6 +25,7 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
     public var setup: SetupState?
     public var sidebar = SidebarLayout()
     public var instanceLayout = InstanceLayout()
+    public var theme = Theme.dark
 
     public init() {}
 
@@ -38,6 +42,8 @@ public struct BoardPrefs: Codable, Equatable, Sendable {
         setup = try c.decodeIfPresent(SetupState.self, forKey: .setup)
         sidebar = try c.decodeIfPresent(SidebarLayout.self, forKey: .sidebar) ?? SidebarLayout()
         instanceLayout = try c.decodeIfPresent(InstanceLayout.self, forKey: .instanceLayout) ?? InstanceLayout()
+        // A theme this version doesn't know still loads.
+        theme = try c.decodeIfPresent(String.self, forKey: .theme).flatMap(Theme.init) ?? .dark
     }
 
     /// The wizard opens by itself only on an app that has nothing and has never been set up or skipped.

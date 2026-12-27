@@ -1,15 +1,6 @@
 import StackKit
 import SwiftUI
 
-/// The soft colour that shows through the glass, behind the main window's detail area, which is always dark.
-struct PageBackground: View {
-    var body: some View {
-        LinearGradient(colors: [.blue.opacity(0.30), .purple.opacity(0.24), .teal.opacity(0.24)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .ignoresSafeArea()
-    }
-}
-
 extension View {
     /// The pane behind everything on a page: widgets, panels and the Board's tiles. Under Reduce Transparency clear
     /// glass turns into a dark grey slab, so regular glass, which is solid there, is used instead.

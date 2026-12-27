@@ -50,6 +50,8 @@ public struct SharedStore: Sendable {
     public func loadSnapshot() -> Snapshot { (try? load(Snapshot.self, "snapshot.json")) ?? Snapshot() }
     public func saveSnapshot(_ snapshot: Snapshot) throws { try save(snapshot, "snapshot.json") }
     public func loadBoardPrefs() throws -> BoardPrefs { try load(BoardPrefs.self, "board.json") ?? BoardPrefs() }
+    /// The saved theme, for whoever needs nothing else; dark if it can't be read. Never moves the file.
+    public func loadTheme() -> Theme { (try? loadBoardPrefs())?.theme ?? .dark }
     public func saveBoardPrefs(_ prefs: BoardPrefs) throws { try save(prefs, "board.json") }
 
     /// The board choices at launch. An unreadable file is moved aside; `blocked` means it couldn't be, so nothing may be saved over it.
