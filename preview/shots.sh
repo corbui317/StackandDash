@@ -37,11 +37,12 @@ defaults write com.apple.universalaccess reduceTransparency -bool false
 sudo defaults write /Users/runner/Library/Preferences/com.apple.universalaccess.plist reduceTransparency -bool false; sudo chown runner /Users/runner/Library/Preferences/com.apple.universalaccess.plist
 killall cfprefsd; sleep 1; defaults read com.apple.universalaccess; killall Dock SystemUIServer ControlCenter universalaccessd; sleep 3
 swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)'
-shot home home 1200 NO false x
-shot board board 1200 NO false x
-shot downloads downloads 1200 NO false x
-shot containers containers 1200 NO false x
-shot bottom containers 1200 NO false bottom
-shot system system 1200 NO false x
-shot history history 1200 NO false x
-shot add add 1200 NO false x
+
+probe(){ # name mode N
+  python3 preview/seed.py; SHOT=$2 W=1200 GLASS=x $B -sidebarHidden NO >/dev/null 2>&1 & P=$!
+  sleep 6; echo "PROBE $1 cpu $(ps -o time= -p $P)"; sample $P 2 -file /tmp/$1.txt >/dev/null 2>&1; screencapture -x -t jpg preview/out/$1.jpg
+  sleep 8; echo "PROBE $1 cpu $(ps -o time= -p $P)"; screencapture -x -t jpg preview/out/$1-late.jpg
+  grep -n -m1 -A45 'Thread_.*main-thread\|DispatchQueue_1' /tmp/$1.txt | cut -c1-170 | sed "s/^/STACK $1 /"
+  kill $P; sleep 1; }
+export N=30; probe b30 board; probe h30 home
+export N=300; probe b300 board; probe h300 home

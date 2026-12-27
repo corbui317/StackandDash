@@ -26,7 +26,7 @@ def c(n,img,port=None,state='running',stack='media'):
     return dict(id=n,source=ku,serverID=ku+'/s1',name=n,image=img,state=state,status='Up 3 days' if state=='running' else 'Exited (0)',stack=stack,ports=[dict(privatePort=port,publicPort=port)] if port else [],updateAvailable=False)
 cs=[c('radarr-4k','linuxserver/radarr',9000),c('radarr','linuxserver/radarr',9007),c('plex','linuxserver/plex',9001),c('tautulli','linuxserver/tautulli',9002),c('prowlarr','linuxserver/prowlarr',9003),c('sonarr','linuxserver/sonarr',9005),c('overseerr','linuxserver/overseerr',9006),c('postgres','postgres:16')]
 cs+=[c('homepage','ghcr.io/gethomepage/homepage',stack='tools'),c('vaultwarden','vaultwarden/server',stack='tools'),c('old-job','x/old',state='exited',stack='tools'),c('glances','nicolargo/glances',9004,stack='tools')]
-cs+=[c(f'worker-{i:03}','x/worker',stack='workers') for i in range(300)]
+cs+=[c(f'worker-{i:03}','x/worker',stack='workers') for i in range(int(os.environ.get('N','30')))]
 add(8,'komodo','Komodo','medium',dict(komodo=dict(stacks=[dict(id='1',name='media',state='running',updateAvailable=False),dict(id='2',name='tools',state='running',updateAvailable=True)]),topology=dict(servers=[dict(id=ku+'/s1',source=ku,name='nas',host='nas.local',online=True)],containers=cs)))
 json.dump(I,open(d+'/instances.json','w')); json.dump(dict(date=now,instances=S),open(d+'/snapshot.json','w'))
 json.dump(dict(setup='finished',downloadIcons=True,instanceLayout=dict(order=L,removed=[])),open(d+'/board.json','w'))
