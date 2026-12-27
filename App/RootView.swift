@@ -67,7 +67,10 @@ struct RootView: View {
                             // Always alive, so its scroll position survives a visit to a page.
                             let board = model.navigation.showsBoard
                             BoardView().opacity(board ? 1 : 0).allowsHitTesting(board).accessibilityHidden(!board)
-                            if let page { pageView(page) } else if model.navigation.showsInstances { InstancesView() }
+                            // Kept alive like the board, for the same reason.
+                            let home = model.navigation.showsInstances
+                            InstancesView().opacity(home ? 1 : 0).allowsHitTesting(home).accessibilityHidden(!home)
+                            if let page { pageView(page) }
                         }
                     }
                 }

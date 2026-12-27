@@ -93,10 +93,12 @@ struct InstanceWidget: View {
     var body: some View {
         let content = snapshot?.widget ?? .waiting
         let color = snapshot?.status.color ?? .gray
+        // The page stays mounted when hidden, where it must take neither keyboard focus nor drops.
+        let shown = model.navigation.showsInstances
         let shape = RoundedRectangle(cornerRadius: 22)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                icon(color)
+                icon
                 Text(instance.name).font(.headline).lineLimit(1)
                 Spacer(minLength: 0)
                 Circle().fill(color).frame(width: 9, height: 9)
@@ -123,11 +125,11 @@ struct InstanceWidget: View {
         .contextMenu { menu }
         .draggable(instance.id.uuidString) { Text(instance.name).font(.headline).padding(10) }
         .dropDestination(for: String.self) { dropped, _ in
-            guard let id = dropped.first.flatMap({ UUID(uuidString: $0) }) else { return false }
+            guard model.navigation.showsInstances, let id = dropped.first.flatMap({ UUID(uuidString: $0) }) else { return false }
             model.changeLayout { $0.move(id, onto: instance.id, in: $1) }
             return true
         }
-        .focusable()
+        .focusable(shown)
         .onKeyPress(keys: [.return, .space]) { _ in open(); return .handled }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([instance.name, snapshot?.status.label ?? "Not checked yet"]
@@ -163,12 +165,13 @@ struct InstanceWidget: View {
         model.changeLayout { $0.resize(instance.id, to: size, in: $1) }
     }
 
-    @ViewBuilder private func icon(_ color: Color) -> some View {
+    /// Neutral: only the status dot carries status colour.
+    @ViewBuilder private var icon: some View {
         if let tile {
-            TileIcon(tile: tile, tint: color)
+            TileIcon(tile: tile, tint: .gray)
         } else {
             TileIcon(id: "app/\(instance.id)", slug: IconName.slug(kind: instance.kind, image: "", name: instance.name),
-                     monogram: Board.Tile.monogram(instance.name), tint: color)
+                     monogram: Board.Tile.monogram(instance.name), tint: .gray)
         }
     }
 

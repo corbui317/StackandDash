@@ -12,6 +12,7 @@ final class Detection {
     var untrusted: String?
     private var pin: String?
     private var found: (([DraftInstance], DraftInstance) -> Void)?
+    private var task: Task<Void, Never>?
 
     var url: URL? {
         guard let url = URL(string: address.trimmingCharacters(in: .whitespaces)),
@@ -27,8 +28,11 @@ final class Detection {
         error = nil
         // Taken now: the fields can be edited while it looks.
         let (source, secret, pin) = (source, secret, pin)
-        Task {
-            switch await model.detect(source, at: url, secret: secret, certPin: pin) {
+        task = Task {
+            let result = await model.detect(source, at: url, secret: secret, certPin: pin)
+            // Cancelled: whoever asked has gone, and must not hear back.
+            guard !Task.isCancelled else { return }
+            switch result {
             case .found(let drafts):
                 // The closure holds the view that holds this object; let both go.
                 self.found = nil
@@ -38,6 +42,12 @@ final class Detection {
             }
             working = false
         }
+    }
+
+    func cancel() {
+        task?.cancel()
+        found = nil
+        working = false
     }
 
     func trust(_ fingerprint: String, _ model: AppModel) {
@@ -93,6 +103,7 @@ struct DetectSheet: View {
     var body: some View {
         DetectFields(detection: detection)
             .frame(width: 440)
+            .onDisappear { detection.cancel() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
