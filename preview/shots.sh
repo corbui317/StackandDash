@@ -17,6 +17,8 @@ assert 'var adding: AddStep?' in s
 s=s.replace('var adding: AddStep?','var adding: AddStep? = ProcessInfo.processInfo.environment["SHOT"] == "add" ? .panel : nil')
 open(p,'w').write(s)
 P
+if [ "$V" = nodark ]; then sed -i '' 's/^        .preferredColorScheme(.dark)$//' App/RootView.swift; fi
+if [ "$V" = old ]; then git checkout -q origin/pre -- App 2>/dev/null || true; fi
 git diff --stat
 xcodebuild -quiet -project StacknDash.xcodeproj -scheme StacknDash -configuration Debug -derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual CODE_SIGN_ENTITLEMENTS="$PWD/preview/none.entitlements" build || exit 1
 B=.build/xcode/Build/Products/Debug/StacknDash.app/Contents/MacOS/StacknDash
@@ -38,11 +40,12 @@ sudo defaults write /Users/runner/Library/Preferences/com.apple.universalaccess.
 killall cfprefsd; sleep 1; defaults read com.apple.universalaccess; killall Dock SystemUIServer ControlCenter universalaccessd; sleep 3
 swift -e 'import AppKit; print("REDUCE", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)'
 
-probe(){ # name mode N
-  python3 preview/seed.py; SHOT=$2 W=1200 GLASS=x $B -sidebarHidden NO >/dev/null 2>&1 & P=$!
-  sleep 6; echo "PROBE $1 cpu $(ps -o time= -p $P)"; sample $P 2 -file /tmp/$1.txt >/dev/null 2>&1; screencapture -x -t jpg preview/out/$1.jpg
-  sleep 8; echo "PROBE $1 cpu $(ps -o time= -p $P)"; screencapture -x -t jpg preview/out/$1-late.jpg
-  grep -n -m1 -A45 'Thread_.*main-thread\|DispatchQueue_1' /tmp/$1.txt | cut -c1-170 | sed "s/^/STACK $1 /"
-  kill $P; sleep 1; }
-export N=30; probe b30 board; probe h30 home
-export N=300; probe b300 board; probe h300 home
+
+one(){ # label, launch method
+  if [ $2 = open ]; then open --env SHOT=home --env W=1200 .build/xcode/Build/Products/Debug/StacknDash.app; else SHOT=home W=1200 $B -sidebarHidden NO >/dev/null 2>&1 & fi
+  sleep 6; screencapture -x -t jpg /tmp/x.jpg; z=$(stat -f %z /tmp/x.jpg); [ $z -gt 110000 ] && r=WINDOW || r=NONE
+  echo "PROBE $V $1 $2 $r $z"
+  if [ $3 = quit ]; then osascript -e 'tell application "StacknDash" to quit'; else pkill -x StacknDash; fi; sleep 2; }
+[ "$V" = nokomodo ] && export NOKOMODO=1
+python3 preview/seed.py
+one first direct kill; one afterkill direct kill; one afterkill open quit; one afterquit open quit; one afterquit open quit; one afterquit direct kill

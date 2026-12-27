@@ -3,11 +3,9 @@ on: push
 permissions: {contents: write}
 jobs:
   shots:
-    if: github.actor != 'github-actions[bot]'
     runs-on: macos-26-intel
+    strategy: {fail-fast: false, matrix: {v: [head, nodark, nokomodo]}}
+    env: {V: "${{ matrix.v }}"}
     steps:
       - uses: actions/checkout@v5
       - run: bash preview/shots.sh
-      - run: |
-          git checkout -- App
-          git add preview/out && git -c user.name=ci -c user.email=ci@localhost commit -qm "shots" && git push
