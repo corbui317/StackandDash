@@ -37,18 +37,16 @@ struct InstancesView: View {
         let snapshots = Dictionary(model.snapshot.instances.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let tiles = tiles
         ScrollView {
-            // No blending: each widget is its own pane.
-            GlassEffectContainer(spacing: 0) {
-                WidgetGridLayout {
-                    ForEach(model.widgets) { widget in
-                        if let instance = instances[widget.id] {
-                            InstanceWidget(instance: instance, snapshot: snapshots[widget.id], tile: tiles[widget.id], size: widget.size)
-                                .layoutValue(key: WidgetSizeKey.self, value: widget.size)
-                        }
+            // No GlassEffectContainer: in dark mode it smudges grey into the gaps between widgets.
+            WidgetGridLayout {
+                ForEach(model.widgets) { widget in
+                    if let instance = instances[widget.id] {
+                        InstanceWidget(instance: instance, snapshot: snapshots[widget.id], tile: tiles[widget.id], size: widget.size)
+                            .layoutValue(key: WidgetSizeKey.self, value: widget.size)
                     }
                 }
-                .animation(.smooth, value: model.widgets)
             }
+            .animation(.smooth, value: model.widgets)
             .padding(20)
         }
         .overlay {
@@ -117,9 +115,10 @@ struct InstanceWidget: View {
         let shown = model.navigation.showsInstances
         let shape = RoundedRectangle(cornerRadius: 22)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            // A small widget is narrow: tighten up so that names like "Prowlarr" fit whole.
+            HStack(spacing: size == .small ? 6 : 10) {
                 icon
-                Text(instance.name).font(.headline).lineLimit(1)
+                Text(instance.name).font(.headline).lineLimit(1).minimumScaleFactor(size == .small ? 0.75 : 1)
                 Spacer(minLength: 0)
                 Circle().fill(color).frame(width: 9, height: 9)
             }
